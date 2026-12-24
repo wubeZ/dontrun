@@ -17,7 +17,13 @@ from collections.abc import Iterator
 from dataclasses import replace
 from itertools import chain
 
-from dontrun.checks._common import CACHE_DIRS, SUSPICIOUS, basename, is_vendored
+from dontrun.checks._common import (
+    CACHE_DIRS,
+    SUSPICIOUS,
+    basename,
+    is_fixture_path,
+    is_vendored,
+)
 from dontrun.finding import Finding, Severity, make_snippet
 from dontrun.indicators import ADDRESSES, DOMAINS, FILE_HASHES, STRINGS, refang
 from dontrun.reftree import RefTree
@@ -309,14 +315,10 @@ def _check_file(path: str, data: bytes) -> Iterator[Finding]:
     yield from found
 
 
-# Test fixture data: saved pages, recorded HTTP responses and parser test
-# data. Test runners load these files as data and don't run them. An attacker
-# gains little by putting a payload here: something must still load and run
-# it, and that loader is a code file, which keeps full severity. Code files
-# in test folders keep full severity too, because npm test and pytest run them.
-_FIXTURE_DIRS = frozenset(
-    {"fixtures", "__fixtures__", "testdata", "test-pages", "vcr_cassettes", "cassettes"}
-)
+# Data files in fixture folders (FIXTURE_DIRS). An attacker gains little by
+# putting a payload here: something must still load and run it, and that
+# loader is a code file, which keeps full severity. Code files in test folders
+# keep full severity too, because npm test and pytest run them.
 _FIXTURE_EXT = frozenset({".html", ".htm", ".json", ".yml", ".yaml", ".xml"})
 
 # A large file with long lines is a minified bundle, where decode calls, eval
@@ -328,8 +330,7 @@ _BUNDLE_RULES = frozenset({"content-decode-exec", "content-bidi"})
 
 
 def _is_fixture_data(path: str) -> bool:
-    folders = path.split("/")[:-1]
-    return _ext(path) in _FIXTURE_EXT and any(part.lower() in _FIXTURE_DIRS for part in folders)
+    return _ext(path) in _FIXTURE_EXT and is_fixture_path(path)
 
 
 def _is_bundle(path: str, size: int, text: str) -> bool:

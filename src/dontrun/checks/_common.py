@@ -45,18 +45,27 @@ CACHE_DIRS = frozenset(
 )  # fmt: skip
 
 
+# Folders that hold test data: saved pages, recorded HTTP responses and parser
+# test data. Test runners load these files as data and don't run them.
+FIXTURE_DIRS = frozenset(
+    {"fixtures", "__fixtures__", "testdata", "test-pages", "vcr_cassettes", "cassettes"}
+)
+
 # Folders that hold tests and test data. A rule may drop a warning here, never
 # a critical finding: `npm test` and `pytest` do run code in these folders.
-TEST_DIRS = frozenset(
-    {
-        "test", "tests", "__tests__", "spec", "testing", "e2e", "fixtures", "__fixtures__",
-        "testdata", "test-pages", "vcr_cassettes", "cassettes",
-    }
-)  # fmt: skip
+TEST_DIRS = FIXTURE_DIRS | {"test", "tests", "__tests__", "spec", "testing", "e2e"}
+
+
+def _in_dirs(path: str, dirs: frozenset[str]) -> bool:
+    return any(part.lower() in dirs for part in path.split("/")[:-1])
 
 
 def is_test_path(path: str) -> bool:
-    return any(part.lower() in TEST_DIRS for part in path.split("/")[:-1])
+    return _in_dirs(path, TEST_DIRS)
+
+
+def is_fixture_path(path: str) -> bool:
+    return _in_dirs(path, FIXTURE_DIRS)
 
 
 def is_vendored(path: str) -> bool:
