@@ -1,12 +1,10 @@
 """`.gitattributes` and `.gitmodules`: committed files that steer what git runs."""
 
-import io
 import re
 from collections.abc import Iterator
 
-from dulwich.config import ConfigFile
-
 from dontrun.checks._common import basename, is_vendored
+from dontrun.checks._git import parse_config
 from dontrun.finding import Finding, Severity, make_snippet
 from dontrun.tree import EntryKind, FileTree, read_text
 
@@ -107,7 +105,7 @@ def _modules(tree: FileTree, path: str) -> Iterator[Finding]:
     if text is None:
         return
     try:
-        config = ConfigFile.from_file(io.BytesIO(text.encode("utf-8")))
+        config = parse_config(text)
     except Exception:  # git refuses an unparsable .gitmodules too
         return
     lines = text.splitlines()

@@ -4,14 +4,11 @@ A repo's own config is trusted by git, so a key like `core.fsmonitor` runs its
 value on `git status`. That is why dontrun never runs git on a scanned repo.
 """
 
-import io
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass
 
-from dulwich.config import ConfigFile
-
-from dontrun.checks._git import git_dirs
+from dontrun.checks._git import git_dirs, parse_config
 from dontrun.finding import Finding, Severity, make_snippet
 from dontrun.tree import FileTree, read_text
 
@@ -94,7 +91,7 @@ def _check_file(tree: FileTree, path: str) -> Iterator[Finding]:
         return
     lines = text.splitlines()
     try:
-        config = ConfigFile.from_file(io.BytesIO(text.encode("utf-8")))
+        config = parse_config(text)
     except Exception as err:  # dulwich raises ValueError and friends on bad syntax
         yield Finding(
             Severity.WARNING,
@@ -156,7 +153,8 @@ def _judge(name: str, value: str) -> tuple[Severity, str, str] | None:
         return (
             Severity.WARNING,
             "git-config-include",
-            "loads more config from another file; dontrun doesn't follow includes yet",
+            "loads more config from another file, which git reads; dontrun doesn't, "
+            "because the file can be outside the project",
         )
 
     for rule in RULES:

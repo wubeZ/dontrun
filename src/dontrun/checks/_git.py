@@ -12,6 +12,16 @@ from dulwich.config import ConfigFile
 from dontrun.tree import FileTree, read_text
 
 
+def parse_config(text: str) -> ConfigFile:
+    """Parse git config text from the scanned project, without following includes.
+
+    `include.path` and `includeIf` can name any file on the machine, such as
+    `~/.npmrc`, a named pipe or `/dev/zero`. dulwich follows them by default,
+    which would put parts of that file in the report or hang the scan.
+    """
+    return ConfigFile.from_file(io.BytesIO(text.encode("utf-8")), expand_includes=False)
+
+
 def git_dirs(tree: FileTree) -> list[str]:
     """Return every `.git` folder path, such as `.git` or `Python/.git`."""
     found: set[str] = set()
@@ -53,7 +63,7 @@ def hooks_path(tree: FileTree, git_dir: str) -> str | None:
     if text is None:
         return None
     try:
-        config = ConfigFile.from_file(io.BytesIO(text.encode("utf-8")))
+        config = parse_config(text)
     except Exception:
         return None
     for section in config.sections():
