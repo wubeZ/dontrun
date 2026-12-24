@@ -113,8 +113,55 @@ _FROM_IMPORT = re.compile(
 _MODULE_IMPORT = re.compile(r"^[ \t]*import[ \t]+([^#\n]+)", re.MULTILINE)
 
 
+# A backslash at the end of a line continues the statement on the next one,
+# as in `from subprocess import run, \` with more names below.
+_CONTINUED = re.compile(r"\\[ \t]*\r?\n")
+
+# Modules whose dynamic import is as telling as calling them. A computed name
+# counts when it's built to hide the module: string pieces joined with `+` or
+# join(), reversed with [::-1], or made with chr() or decode(). A plain
+# variable or f-string doesn't, because plugin loaders and Django settings use
+# them all the time.
+_RISKY_MODULES = frozenset(
+    {
+        "subprocess", "os", "pty", "socket", "ctypes", "urllib", "http", "requests",
+        "httpx", "marshal", "base64", "zlib", "codecs", "builtins",
+    }
+)  # fmt: skip
+_IMPORT_MODULE_ALIAS = re.compile(
+    r"^[ \t]*from[ \t]+importlib[ \t]+import[ \t]+[^#\n]*\bimport_module[ \t]+as[ \t]+(\w+)",
+    re.MULTILINE,
+)
+
+
+def _import_module_calls(text: str = "") -> re.Pattern[str]:
+    """A pattern for import_module calls, under any alias this file gives it."""
+    names = ["import_module", *_IMPORT_MODULE_ALIAS.findall(_CONTINUED.sub(" ", text))]
+    alternatives = "|".join(re.escape(n) for n in names)
+    return re.compile(rf"\b(?:{alternatives})\s*\(\s*(?:(['\"])([\w.]*)\1\s*[,)])?")
+
+
+_IMPORT_MODULE = _import_module_calls()
+
+
+_HIDDEN_NAME = re.compile(r"""['"]\s*\+|\+\s*['"]|\[::-1\]|\bchr\(|\.decode\(|\.join\(""")
+
+
+def _dynamic_import(line: str, calls: re.Pattern[str] = _IMPORT_MODULE) -> bool:
+    """True when the line calls import_module on a risky or hidden module name."""
+    for m in calls.finditer(line):
+        name = m.group(2)
+        if name is None:
+            if _HIDDEN_NAME.search(line, m.end()):
+                return True
+        elif name.split(".")[0] in _RISKY_MODULES:
+            return True
+    return False
+
+
 def _runner_calls(text: str) -> re.Pattern[str] | None:
     """A pattern for calls to command runners under the names this file imports them as."""
+    text = _CONTINUED.sub(" ", text)
     names: set[str] = set()
     for module, listed, inline in _FROM_IMPORT.findall(text):
         for part in (listed or inline).split(","):
@@ -138,10 +185,15 @@ def _runner_calls(text: str) -> re.Pattern[str] | None:
 
 def _suspicious_line(text: str) -> tuple[int, str] | None:
     runners = _runner_calls(text)
+    imports = _import_module_calls(text)
     for number, line in enumerate(text.splitlines(), start=1):
         if line.lstrip().startswith("#"):
             continue
-        if PY_SUSPICIOUS.search(line) or (runners is not None and runners.search(line)):
+        if (
+            PY_SUSPICIOUS.search(line)
+            or _dynamic_import(line, imports)
+            or (runners is not None and runners.search(line))
+        ):
             return number, make_snippet(line)
     return None
 
@@ -316,7 +368,9 @@ def _pth(tree: FileTree, path: str) -> Iterator[Finding]:
             continue
         # setuptools writes namespace-package lines that call __import__, so
         # only other calls count as running something.
-        runs = any(m.group(0) != "__import__" for m in PY_SUSPICIOUS.finditer(line))
+        runs = _dynamic_import(line) or any(
+            m.group(0) != "__import__" for m in PY_SUSPICIOUS.finditer(line)
+        )
         if venv is not None and not runs:
             # A committed virtualenv runs this only when someone uses it, for
             # example when an editor picks it as the project's interpreter.

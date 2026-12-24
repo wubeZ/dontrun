@@ -20,13 +20,15 @@ SUSPICIOUS = re.compile(
 # Python calls that run commands, fetch, or decode hidden code. Plain URLs are
 # left out: every setup.py has one in its metadata. subprocess counts only as
 # a call (or an import under another name), since `import subprocess` alone
-# runs nothing and many build scripts have it.
+# runs nothing and many build scripts have it. exec, eval and compile count only
+# as the built-in functions, not methods such as re.compile or model.eval.
 PY_SUSPICIOUS = re.compile(
     r"os\.system|os\.popen|os\.exec|subprocess\.\w+\s*\(|getattr\(\s*subprocess\b|"
     r"import\s+subprocess\s+as\b|"
-    r"\b(Popen|check_output|check_call|getoutput|getstatusoutput)\(|pty\.spawn|\bexec\(|"
-    r"\beval\(|__import__|\bsocket\b|urlopen|urllib\.request|requests\.(get|post)|httpx\.|"
-    r"b64decode|marshal\.loads|zlib\.decompress|codecs\.decode|\bcompile\(|curl|wget"
+    r"\b(Popen|check_output|check_call|getoutput|getstatusoutput)\(|pty\.spawn|"
+    r"(?<![\w.])(exec|eval|compile)\(|\b(__)?builtins(__)?\.(exec|eval|compile)\(|"
+    r"__import__|\bsocket\b|urlopen|urllib\.request|requests\.(get|post)|httpx\.|"
+    r"b64decode|marshal\.loads|zlib\.decompress|codecs\.decode|curl|wget"
 )
 
 RAW_IP_URL = re.compile(r"\b[a-z][\w+.-]*://\d{1,3}(\.\d{1,3}){3}\b", re.IGNORECASE)
@@ -45,18 +47,27 @@ CACHE_DIRS = frozenset(
 )  # fmt: skip
 
 
+# Folders that hold test data: saved pages, recorded HTTP responses and parser
+# test data. Test runners load these files as data and don't run them.
+FIXTURE_DIRS = frozenset(
+    {"fixtures", "__fixtures__", "testdata", "test-pages", "vcr_cassettes", "cassettes"}
+)
+
 # Folders that hold tests and test data. A rule may drop a warning here, never
 # a critical finding: `npm test` and `pytest` do run code in these folders.
-TEST_DIRS = frozenset(
-    {
-        "test", "tests", "__tests__", "spec", "testing", "e2e", "fixtures", "__fixtures__",
-        "testdata", "test-pages", "vcr_cassettes", "cassettes",
-    }
-)  # fmt: skip
+TEST_DIRS = FIXTURE_DIRS | {"test", "tests", "__tests__", "spec", "testing", "e2e"}
+
+
+def _in_dirs(path: str, dirs: frozenset[str]) -> bool:
+    return any(part.lower() in dirs for part in path.split("/")[:-1])
 
 
 def is_test_path(path: str) -> bool:
-    return any(part.lower() in TEST_DIRS for part in path.split("/")[:-1])
+    return _in_dirs(path, TEST_DIRS)
+
+
+def is_fixture_path(path: str) -> bool:
+    return _in_dirs(path, FIXTURE_DIRS)
 
 
 def is_vendored(path: str) -> bool:
