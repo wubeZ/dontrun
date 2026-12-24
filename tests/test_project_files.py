@@ -220,6 +220,13 @@ HOSTILE: dict[str, tuple[dict[str, str], set[tuple[str, str, str]]]] = {
         {".venv/lib/python3.12/site-packages/x.pth": "import os; os.system('id')\n"},
         {(C, "pth-import", ".venv/lib/python3.12/site-packages/x.pth")},
     ),
+    "pth with a dynamic import in a committed venv": (
+        {
+            ".venv/lib/python3.12/site-packages/y.pth": "import importlib; "
+            "importlib.import_module('os').system('id')\n"
+        },
+        {(C, "pth-import", ".venv/lib/python3.12/site-packages/y.pth")},
+    ),
     "namespace-package pth in a committed venv": (
         {"app/venv/lib/python3.6/site-packages/z-nspkg.pth": NSPKG_PTH},
         {(W, "pth-import", "app/venv/lib/python3.6/site-packages/z-nspkg.pth")},
