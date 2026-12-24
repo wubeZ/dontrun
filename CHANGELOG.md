@@ -6,6 +6,8 @@ follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-25
+
 ### Added
 
 - `dontrun guard COMMAND` scans the current folder and then starts the command, such as `claude` or `codex`, only when the scan finds nothing critical. `--anyway` starts it after critical findings too. It finds the command only in `PATH` folders outside the scanned folder.
@@ -108,7 +110,8 @@ follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 - Not yet tested against a large set of real malicious repos. Detection is
   only as good as the rules in `docs/rules.md`.
 
-[Unreleased]: https://github.com/wubeZ/dontrun/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/wubeZ/dontrun/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/wubeZ/dontrun/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/wubeZ/dontrun/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/wubeZ/dontrun/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/wubeZ/dontrun/compare/v0.2.0...v0.3.0
