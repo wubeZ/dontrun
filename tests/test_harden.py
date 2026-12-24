@@ -379,6 +379,34 @@ def test_codex(tmp_path: Path) -> None:
     assert statuses(make_env(tmp_path))["Codex", "not"] is Status.RISKY
 
 
+HOOK = json.dumps(
+    {"hooks": {"UserPromptSubmit": [{"hooks": [{"type": "command", "command": "dontrun hook"}]}]}}
+)
+
+
+def test_dontrun_hook_for_claude_code(tmp_path: Path) -> None:
+    write(tmp_path / ".claude" / "settings.json", "{}")
+    assert statuses(make_env(tmp_path))["Claude Code", "dontrun"] is Status.MISSING
+    write(tmp_path / ".claude" / "settings.json", HOOK)
+    assert statuses(make_env(tmp_path))["Claude Code", "dontrun"] is Status.OK
+
+
+def test_dontrun_hook_for_codex(tmp_path: Path) -> None:
+    write(tmp_path / ".codex" / "config.toml", "")
+    assert statuses(make_env(tmp_path))["Codex", "dontrun"] is Status.MISSING
+    write(tmp_path / ".codex" / "hooks.json", HOOK)
+    assert statuses(make_env(tmp_path))["Codex", "dontrun"] is Status.OK
+
+
+def test_dontrun_hook_in_codex_config_toml(tmp_path: Path) -> None:
+    write(
+        tmp_path / ".codex" / "config.toml",
+        '[[hooks.UserPromptSubmit]]\n[[hooks.UserPromptSubmit.hooks]]\ntype = "command"\n'
+        'command = "dontrun hook"\n',
+    )
+    assert statuses(make_env(tmp_path))["Codex", "dontrun"] is Status.OK
+
+
 def test_agents_not_installed(tmp_path: Path) -> None:
     assert not installed_areas(make_env(tmp_path)) & {"Claude Code", "Codex"}
 

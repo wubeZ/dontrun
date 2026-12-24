@@ -19,7 +19,7 @@ from typing import cast
 
 from dulwich.config import ConfigFile
 
-from dontrun import __version__
+from dontrun import __version__, agent
 from dontrun.report import safe
 
 MAX_CONFIG_SIZE = 1024 * 1024
@@ -522,6 +522,7 @@ def _claude(claude_dir: Path) -> Iterator[Check]:
         fix=f'remove "defaultMode": "bypassPermissions" from {path}',
         where=str(path),
     )
+    yield _hook_check("Claude Code", path, settings, unreadable, "")
 
 
 def _codex(codex_dir: Path) -> Iterator[Check]:
@@ -543,6 +544,39 @@ def _codex(codex_dir: Path) -> Iterator[Check]:
         blocks="commands a project's files talk the agent into running, with no sandbox",
         breaks="the agent asks before leaving its sandbox",
         fix=f"remove approval_policy and sandbox_mode from {path}, or set a sandbox",
+        where=str(path),
+    )
+    hooks_path = codex_dir / "hooks.json"
+    hooks: dict[str, object] = {}
+    unreadable = False
+    if (text := _read_small(hooks_path)) is not None:
+        try:
+            parsed = json.loads(text)
+            if not isinstance(parsed, dict):
+                raise ValueError("not an object")
+            hooks = cast(dict[str, object], parsed)
+        except ValueError:
+            unreadable = True
+    if not agent.has_hook(hooks) and agent.has_hook(config):
+        hooks_path, hooks = path, config
+    yield _hook_check(
+        "Codex", hooks_path, hooks, unreadable, ", then trust the hook with /hooks in Codex"
+    )
+
+
+def _hook_check(
+    area: str, path: Path, config: Mapping[str, object], unreadable: bool, extra: str
+) -> Check:
+    found = agent.has_hook(config)
+    return Check(
+        area=area,
+        setting="dontrun hook runs before each prompt (UserPromptSubmit)",
+        status=Status.OK if found else Status.UNREADABLE if unreadable else Status.MISSING,
+        current="set" if found else "not set",
+        blocks="the agent acting on a booby-trapped folder before you've seen dontrun's "
+        "findings, when you start it without dontrun guard",
+        breaks="the first prompt in each session waits for a scan of the folder",
+        fix=f"add the output of 'dontrun hook --print-config' to {path}{extra}",
         where=str(path),
     )
 
