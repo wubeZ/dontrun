@@ -6,13 +6,14 @@ critical finding.
 """
 
 import argparse
+import contextlib
 import fnmatch
 import os
 import sys
 from pathlib import Path
 from typing import NoReturn
 
-from dontrun import __version__, remote
+from dontrun import __version__, agent, remote
 from dontrun import demo as demo_module
 from dontrun import harden as harden_module
 from dontrun.report import exit_code, safe, to_json, to_text
@@ -144,6 +145,103 @@ def harden(argv: list[str]) -> int:
     return harden_module.exit_code(areas)
 
 
+def guard(argv: list[str]) -> int:
+    """Scan the current folder, then start an AI coding agent in it."""
+    parser = _Parser(
+        prog="dontrun guard",
+        description="Scan the current folder, then start the command after it, such as "
+        "an AI coding agent. On critical findings the command doesn't start.",
+        epilog="Example: dontrun guard -- claude. Exit codes: 2 when critical findings "
+        "stopped the command, 3 when dontrun couldn't scan or start it, otherwise the "
+        "command's own exit code.",
+    )
+    parser.add_argument(
+        "--anyway", action="store_true", help="start the command even with critical findings"
+    )
+    parser.add_argument(
+        "--no-branches", action="store_true", help="scan only the files, not every branch and tag"
+    )
+    parser.add_argument("command", nargs=argparse.REMAINDER, help="the command to start")
+    args = parser.parse_args(argv)
+    command: list[str] = args.command[1:] if args.command[:1] == ["--"] else args.command
+    if not command:
+        parser.error("give the command to start, such as: dontrun guard -- claude")
+    folder = Path.cwd()
+    program = agent.find_program(command[0], folder, os.environ)
+    if program is None:
+        print(
+            f"dontrun: can't find {safe(command[0])} outside this folder; dontrun never "
+            "starts a program from the folder it scanned",
+            file=sys.stderr,
+        )
+        return EXIT_ERROR
+    limits = Limits()
+    try:
+        result = agent.scan_folder(folder, limits, branches=not args.no_branches)
+    except NotScannable as err:
+        print(f"dontrun: {safe(str(err))}", file=sys.stderr)
+        return EXIT_ERROR
+    found = agent.verdict(result)
+    if result.findings:
+        color = sys.stderr.isatty() and "NO_COLOR" not in os.environ
+        text = to_text(".", result.findings, color=color, refs_scanned=result.refs_scanned)
+        print(text, file=sys.stderr)
+    if found.critical and not args.anyway:
+        print(
+            f"dontrun: didn't start {safe(command[0])}. Read the findings above, or run "
+            "'dontrun guard --anyway -- ...' to start it here anyway.",
+            file=sys.stderr,
+        )
+        return 2
+    if not result.findings:
+        print("dontrun: nothing found that runs on its own", file=sys.stderr)
+    sys.stderr.flush()
+    sys.stdout.flush()
+    return agent.launch(program, [command[0], *command[1:]])
+
+
+def hook(argv: list[str]) -> int:
+    """A UserPromptSubmit hook for Claude Code and Codex."""
+    parser = _Parser(
+        prog="dontrun hook",
+        description="A UserPromptSubmit hook for Claude Code and Codex. Before the first "
+        "prompt of a session in a folder, it scans the folder and blocks the prompt on "
+        "critical findings.",
+        epilog="Set it up with 'dontrun hook --print-config' and add the output to "
+        "~/.claude/settings.json or ~/.codex/hooks.json.",
+    )
+    actions = parser.add_mutually_exclusive_group()
+    actions.add_argument(
+        "--print-config", action="store_true", help="print the hooks block to add to your settings"
+    )
+    actions.add_argument(
+        "--allow",
+        metavar="FOLDER",
+        help="stop blocking prompts in FOLDER, after you've read its findings",
+    )
+    args = parser.parse_args(argv)
+    if args.print_config:
+        print(agent.hook_config())
+        return 0
+    home = Path.home()
+    cache = agent.HookCache.load(agent.cache_file(os.environ, home))
+    if args.allow:
+        folder = str(Path(args.allow).resolve())
+        if folder not in cache.allowed:
+            cache.allowed.append(folder)
+        cache.save()
+        print(f"dontrun: prompts in {safe(folder)} are no longer blocked")
+        return 0
+    raw = sys.stdin.read(agent.MAX_HOOK_INPUT)
+    reply = agent.hook(raw, cache, home, Limits())
+    # A read-only home only means the next prompt scans again.
+    with contextlib.suppress(OSError):
+        cache.save()
+    sys.stdout.write(reply.stdout)
+    sys.stderr.write(reply.stderr)
+    return reply.code
+
+
 def _add_format(parser: argparse.ArgumentParser) -> None:
     formats = parser.add_mutually_exclusive_group()
     formats.add_argument(
@@ -176,14 +274,18 @@ def _report(label: str, result: ScanResult, output: str) -> int:
 
 def run(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
-    # `explain`, `demo` and `harden` are words, not flags, so a folder with one of those
-    # names needs a path such as ./explain.
+    # `explain`, `demo`, `harden`, `guard` and `hook` are words, not flags, so a
+    # folder with one of those names needs a path such as ./explain.
     if argv[:1] == ["explain"]:
         return explain(argv[1:])
     if argv[:1] == ["demo"]:
         return demo(argv[1:])
     if argv[:1] == ["harden"]:
         return harden(argv[1:])
+    if argv[:1] == ["guard"]:
+        return guard(argv[1:])
+    if argv[:1] == ["hook"]:
+        return hook(argv[1:])
     args = _build_parser().parse_args(argv)
     limits = Limits(
         max_file_size=args.max_file_size * MIB,

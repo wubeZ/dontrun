@@ -35,6 +35,13 @@ When it scans a repo URL:
 - It stops when the download passes `--max-total-size`, and indexes the pack
   with the same size limits as a local `.git`.
 
+When it runs as `dontrun guard` or `dontrun hook`:
+
+- `guard` runs only the command you give it, found in a `PATH` folder
+  outside the scanned folder, and only after the scan.
+- `hook` writes only its cache file, under `$XDG_CACHE_HOME` or `~/.cache`,
+  and never writes into the scanned folder.
+
 Any way to break one of these is a security bug. Examples: a file that makes
 dontrun run code, write a file, follow a symlink out of
 the scanned folder, hang, or print raw escape codes.

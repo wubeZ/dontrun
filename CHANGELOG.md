@@ -6,6 +6,11 @@ follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `dontrun guard COMMAND` scans the current folder and then starts the command, such as `claude` or `codex`, only when the scan finds nothing critical. `--anyway` starts it after critical findings too. It finds the command only in `PATH` folders outside the scanned folder.
+- `dontrun hook` is a `UserPromptSubmit` hook for Claude Code and Codex. It scans the session's folder before the first prompt, blocks the prompt on critical findings and shows warnings. `--print-config` prints the hook settings, and `--allow FOLDER` lets a blocked folder through. It keeps its cache in `~/.cache/dontrun/hook.json`.
+
 ## [0.4.0] - 2026-12-25
 
 ### Added
