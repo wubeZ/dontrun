@@ -20,13 +20,15 @@ SUSPICIOUS = re.compile(
 # Python calls that run commands, fetch, or decode hidden code. Plain URLs are
 # left out: every setup.py has one in its metadata. subprocess counts only as
 # a call (or an import under another name), since `import subprocess` alone
-# runs nothing and many build scripts have it.
+# runs nothing and many build scripts have it. exec, eval and compile count only
+# as the built-in functions, not methods such as re.compile or model.eval.
 PY_SUSPICIOUS = re.compile(
     r"os\.system|os\.popen|os\.exec|subprocess\.\w+\s*\(|getattr\(\s*subprocess\b|"
     r"import\s+subprocess\s+as\b|"
-    r"\b(Popen|check_output|check_call|getoutput|getstatusoutput)\(|pty\.spawn|\bexec\(|"
-    r"\beval\(|__import__|\bsocket\b|urlopen|urllib\.request|requests\.(get|post)|httpx\.|"
-    r"b64decode|marshal\.loads|zlib\.decompress|codecs\.decode|\bcompile\(|curl|wget"
+    r"\b(Popen|check_output|check_call|getoutput|getstatusoutput)\(|pty\.spawn|"
+    r"(?<![\w.])(exec|eval|compile)\(|\b(__)?builtins(__)?\.(exec|eval|compile)\(|"
+    r"__import__|\bsocket\b|urlopen|urllib\.request|requests\.(get|post)|httpx\.|"
+    r"b64decode|marshal\.loads|zlib\.decompress|codecs\.decode|curl|wget"
 )
 
 RAW_IP_URL = re.compile(r"\b[a-z][\w+.-]*://\d{1,3}(\.\d{1,3}){3}\b", re.IGNORECASE)

@@ -29,6 +29,8 @@ RUNNERS: dict[str, str] = {
     "import_module('sub' + 'process').run(['id'])\n",
     "import_module alias": "from importlib import import_module as im\nim('os').system('id')\n",
     "__import__ of a computed name": "__import__('o' + 's').system('id')\n",
+    "builtins.exec": "import builtins\nbuiltins.exec(open('id').read())\n",
+    "exec": "exec(open('id').read())\n",
 }
 
 HARMLESS: dict[str, str] = {
@@ -37,6 +39,8 @@ HARMLESS: dict[str, str] = {
     "method with the same name": "from subprocess import run\nclass A:\n    def run(self): ...\n",
     "attribute call": "from subprocess import run\nself.run()\n",
     "runner name from another module": "from tasks import run\nrun()\n",
+    "re.compile": "import re\n_version_re = re.compile(r'__version__\\s+=\\s+(.*)')\n",
+    "a model's eval method": "model.eval()\n",
     "import_module of a project module": "from importlib import import_module\n"
     "version = import_module('mypkg.version')\n",
     "import_module of a plugin name": "from importlib import import_module\n"
