@@ -38,6 +38,10 @@ These hold for every change. Breaking one is a security bug (see [SECURITY.md](S
 
 - Scanning a repository URL from any host that serves git over HTTPS, fetched into memory without cloning it.
 
+## Done in 0.5.0
+
+- `dontrun guard`, which scans a folder before it starts an AI coding agent there, and `dontrun hook`, which scans it before the first prompt in Claude Code and Codex.
+
 ## Next
 
 - A GitHub Action that scans pull requests for newly added files that run on their own, such as a `postinstall` script, a folder-open task or an agent hook.
@@ -45,7 +49,6 @@ These hold for every change. Breaking one is a security bug (see [SECURITY.md](S
 - `dontrun harden --apply` to make the changes after a backup, and checks for more agents such as Cursor and Gemini CLI ([#9](https://github.com/wubeZ/dontrun/issues/9)).
 - A web page that scans a zip in the browser, with nothing uploaded ([#11](https://github.com/wubeZ/dontrun/issues/11)).
 - A "Scan with dontrun" action in the file manager ([#12](https://github.com/wubeZ/dontrun/issues/12)).
-- A scan before an AI coding agent starts in a project ([#13](https://github.com/wubeZ/dontrun/issues/13)).
 
 Suggestions are welcome as issues. A missed detection with a defanged sample is the most useful kind.
 
