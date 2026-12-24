@@ -6,12 +6,15 @@ follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-25
+
 ### Added
 
 - `dontrun https://host/owner/repo` fetches every branch and tag of a public repo over HTTPS into memory and scans them, with nothing checked out or written to disk. `--no-branches` fetches only the default branch. It works with any host that serves git over HTTPS, such as GitHub, GitLab, Bitbucket, Codeberg, Gitea and Forgejo, and a link to a page of the repo, such as `.../tree/main`, scans the whole repo. The download stops at `--max-total-size`, and dontrun indexes the pack itself with the same size limits as a local `.git`, because dulwich's indexer resolves deltas without a limit. It fetches only over `https://`, refuses redirects to other schemes and the dumb HTTP protocol, sends no credentials, and reads no git config.
 
 ### Changed
 
+- The npm malware list is refreshed. The list fetched on 2026-12-24 has 111,990 package names from 113,556 advisories.
 - `setup-py`, `conftest` and `pth-import` treat a dynamic import as running something when `importlib.import_module` loads a command, network or decode module such as `subprocess`, `os`, `socket` or `base64`, under any alias the file gives it. A module name hidden with `+`, `join()`, `[::-1]`, `chr()` or `decode()` counts too. A plain variable or f-string doesn't, because plugin loaders and Django settings use them. A `from subprocess import` that continues on the next line after a backslash is now read in full.
 - Content findings in data files under fixture folders are warnings whatever the folder's case, so `Tests/Fixtures/` counts like `tests/fixtures/`.
 - `setup-py` and `conftest` count `exec(`, `eval(` and `compile(` only as Python's built-in functions, including through `builtins.`, not as methods. `re.compile(...)` in a `setup.py` that reads its version, or `model.eval()` in a `conftest.py`, no longer makes the file critical.
@@ -99,7 +102,8 @@ follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 - Not yet tested against a large set of real malicious repos. Detection is
   only as good as the rules in `docs/rules.md`.
 
-[Unreleased]: https://github.com/wubeZ/dontrun/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/wubeZ/dontrun/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/wubeZ/dontrun/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/wubeZ/dontrun/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/wubeZ/dontrun/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/wubeZ/dontrun/compare/v0.1.0...v0.2.0
