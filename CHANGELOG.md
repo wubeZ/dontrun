@@ -8,7 +8,7 @@ follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- `dontrun https://host/owner/repo` fetches every branch and tag of a public repo over HTTPS into memory and scans them, with nothing checked out or written to disk. `--no-branches` fetches only the default branch. The download stops at `--max-total-size`, and dontrun indexes the pack itself with the same size limits as a local `.git`, because dulwich's indexer resolves deltas without a limit. It fetches only over `https://`, refuses redirects to other schemes and the dumb HTTP protocol, sends no credentials, and reads no git config.
+- `dontrun https://host/owner/repo` fetches every branch and tag of a public repo over HTTPS into memory and scans them, with nothing checked out or written to disk. `--no-branches` fetches only the default branch. It works with any host that serves git over HTTPS, such as GitHub, GitLab, Bitbucket, Codeberg, Gitea and Forgejo, and a link to a page of the repo, such as `.../tree/main`, scans the whole repo. The download stops at `--max-total-size`, and dontrun indexes the pack itself with the same size limits as a local `.git`, because dulwich's indexer resolves deltas without a limit. It fetches only over `https://`, refuses redirects to other schemes and the dumb HTTP protocol, sends no credentials, and reads no git config.
 
 ### Changed
 

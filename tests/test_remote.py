@@ -42,12 +42,12 @@ def serve(monkeypatch: pytest.MonkeyPatch) -> Iterator[Serve]:
     monkeypatch.setattr(remote, "SCHEMES", frozenset({"https", "http"}))
     servers: list[WSGIServer] = []
 
-    def _serve(repo_path: Path, dumb: bool = False) -> str:
-        app = make_wsgi_chain(DictBackend({"/": Repo(str(repo_path))}), dumb=dumb)
+    def _serve(repo_path: Path, mount: str = "/", dumb: bool = False) -> str:
+        app = make_wsgi_chain(DictBackend({mount: Repo(str(repo_path))}), dumb=dumb)
         server = make_server("127.0.0.1", 0, app, handler_class=_Quiet)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         servers.append(server)
-        return f"http://127.0.0.1:{server.server_port}/"
+        return f"http://127.0.0.1:{server.server_port}{mount.rstrip('/')}/"
 
     yield _serve
     for server in servers:
@@ -199,3 +199,32 @@ def test_redirect_to_http_is_refused() -> None:
 )
 def test_is_url(target: str, expected: bool) -> None:
     assert remote.is_url(target) is expected
+
+
+@pytest.mark.parametrize(
+    ("path", "expected"),
+    [
+        ("/owner/repo", "/owner/repo"),
+        ("/owner/repo.git", "/owner/repo.git"),
+        ("/owner/repo/", "/owner/repo/"),
+        ("/owner/repo/tree/main", "/owner/repo"),
+        ("/owner/repo/blob/main/package.json", "/owner/repo"),
+        ("/owner/repo/src/branch/main", "/owner/repo"),
+        ("/group/sub/repo/-/tree/main", "/group/sub/repo"),
+        ("/group/sub/repo", "/group/sub/repo"),
+        ("/owner/tree", "/owner/tree"),
+    ],
+)
+def test_repo_path_from_a_page_link(path: str, expected: str) -> None:
+    assert remote.repo_path(path) == expected
+
+
+def test_page_link_scans_the_repo(tmp_path: Path, serve: Serve, scan_json: Scan) -> None:
+    (tmp_path / "srv" / "owner").mkdir(parents=True)
+    make_repo(tmp_path / "srv" / "owner" / "repo")
+    url = serve(tmp_path / "srv" / "owner" / "repo", "/owner/repo")
+
+    code, report = scan_json(url + "tree/feature")  # type: ignore[arg-type]
+
+    assert code == 2
+    assert "feature" in report["refs_scanned"]

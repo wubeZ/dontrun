@@ -42,6 +42,26 @@ DEADLINE = 600.0  # seconds for the whole fetch
 _REF_PREFIXES = (b"refs/heads/", b"refs/tags/")
 _URL_PREFIXES = ("https://", "http://", "git://", "ssh://", "git+ssh://", "file://")
 
+# Words that follow owner/repo in a link to a page of the repo on GitHub,
+# Bitbucket, Gitea, Forgejo and Codeberg, such as /owner/repo/tree/main or
+# /owner/repo/src/branch/main. GitLab puts /-/ before them instead, since its
+# groups can nest.
+_PAGE_WORDS = frozenset(
+    {"tree", "blob", "src", "commit", "commits", "releases", "tags", "branches", "pulls",
+     "pull", "issues", "raw", "actions", "wiki"}
+)  # fmt: skip
+
+
+def repo_path(path: str) -> str:
+    """The repo's own path from a link to one of its pages."""
+    if "/-/" in path:
+        return path.split("/-/", 1)[0]
+    parts = path.split("/")
+    # parts[0] is "" for a path starting with /, then owner and repo.
+    if len(parts) > 3 and parts[3] in _PAGE_WORDS:
+        return "/".join(parts[:3])
+    return path
+
 
 def is_url(target: str) -> bool:
     """True when the target looks like a repository URL rather than a path."""
@@ -122,7 +142,7 @@ def fetch(url: str, limits: Limits, all_refs: bool = True) -> MemTree:
         raise NotScannable("remove the user name and password from the URL")
     if not parts.hostname:
         raise NotScannable(f"can't fetch {url}: the URL has no host")
-    clean = urlunsplit((parts.scheme, parts.netloc, parts.path, "", ""))
+    clean = urlunsplit((parts.scheme, parts.netloc, repo_path(parts.path), "", ""))
 
     manager = default_urllib3_manager(
         None,
@@ -168,7 +188,7 @@ def fetch(url: str, limits: Limits, all_refs: bool = True) -> MemTree:
         return len(chunk)
 
     try:
-        result = client.fetch_pack(parts.path, determine_wants, _NoHaves(), pack_data)
+        result = client.fetch_pack(repo_path(parts.path), determine_wants, _NoHaves(), pack_data)
     except NotScannable:
         raise
     except _TooBig:
@@ -184,7 +204,8 @@ def fetch(url: str, limits: Limits, all_refs: bool = True) -> MemTree:
             "For a private one, download a zip of the repo and scan that"
         ) from None
     except (NotGitRepository, GitProtocolError, HangupException) as err:
-        raise NotScannable(f"can't fetch {url}: {err}") from None
+        reason = str(err) or "the server didn't answer like a git repo"
+        raise NotScannable(f"can't fetch {clean}: {reason}") from None
     except (urllib3.exceptions.HTTPError, OSError) as err:
         raise NotScannable(f"can't reach {url}: {err}") from None
 
