@@ -1,10 +1,12 @@
 """`dontrun harden`: check the user's own settings that block these attacks.
 
 It reads only the user's config files, such as ~/.gitconfig, the editors' user
-settings.json, ~/.npmrc and the shell's startup files. It never reads a project,
-never runs git or any other program, and never writes anything.
+settings.json, ~/.npmrc and the shell's startup files. It never reads a project
+and never runs git or any other program. It writes only with --apply, and then
+only the user's own config files, after asking and after a backup.
 """
 
+import dataclasses
 import json
 import os
 import re
@@ -13,13 +15,23 @@ import sys
 import tomllib
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
+from datetime import datetime
 from enum import StrEnum
+from functools import partial
 from pathlib import Path
 from typing import cast
 
 from dulwich.config import ConfigFile
 
 from dontrun import __version__, agent
+from dontrun.config_edit import (
+    CantEditError,
+    add_hook,
+    append_git_value,
+    append_ini_value,
+    set_json_key,
+    set_line,
+)
 from dontrun.report import safe
 
 MAX_CONFIG_SIZE = 1024 * 1024
@@ -33,6 +45,18 @@ class Status(StrEnum):
 
 
 @dataclass(frozen=True, slots=True)
+class Edit:
+    """A change `--apply` can make: new text for one file from its old text."""
+
+    path: Path
+    change: Callable[[str | None], str]
+    # A folder to create first, such as the empty hooks folder for git.
+    folder: Path | None = None
+    # What the user still has to do after the edit.
+    note: str = ""
+
+
+@dataclass(frozen=True, slots=True)
 class Check:
     area: str
     setting: str
@@ -42,6 +66,8 @@ class Check:
     breaks: str
     fix: str
     where: str
+    # Empty when the fix has to be made by hand.
+    edits: tuple[Edit, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -81,6 +107,12 @@ def run(env: Env) -> list[tuple[str, list[Check] | None]]:
     codex_dir = Path(env.environ.get("CODEX_HOME") or env.home / ".codex")
     installed = codex_dir.is_dir() or env.which("codex")
     areas.append(("Codex", list(_codex(codex_dir)) if installed else None))
+    gemini_dir = Path(env.environ.get("GEMINI_CLI_HOME") or env.home) / ".gemini"
+    installed = gemini_dir.is_dir() or env.which("gemini")
+    areas.append(("Gemini CLI", list(_gemini(env, gemini_dir)) if installed else None))
+    copilot_dir = Path(env.environ.get("COPILOT_HOME") or env.home / ".copilot")
+    installed = copilot_dir.is_dir() or env.which("copilot")
+    areas.append(("Copilot CLI", list(_copilot(env, copilot_dir)) if installed else None))
     return areas
 
 
@@ -162,7 +194,17 @@ def _git_value(env: Env, section: tuple[bytes, ...], key: bytes) -> tuple[str | 
     return value, where, failed
 
 
+def _git_write_path(env: Env) -> Path:
+    """The file `git config --global` writes to."""
+    paths = _git_config_paths(env)
+    home_file = paths[-1]
+    if not home_file.exists() and paths[0].exists():
+        return paths[0]
+    return home_file
+
+
 def _git(env: Env) -> Iterator[Check]:
+    target = _git_write_path(env)
     hooks, where, failed = _git_value(env, (b"core",), b"hooksPath")
     if failed:
         status = Status.UNREADABLE
@@ -179,6 +221,13 @@ def _git(env: Env) -> Iterator[Check]:
         breaks="pre-commit and lefthook refuse to install while it's set; husky keeps working",
         fix=f"mkdir -p {HOOKS_FOLDER} && git config --global core.hooksPath {HOOKS_FOLDER}",
         where=where,
+        edits=(
+            Edit(
+                target,
+                partial(append_git_value, section="core", key="hooksPath", value=HOOKS_FOLDER),
+                folder=env.home / HOOKS_FOLDER.removeprefix("~/"),
+            ),
+        ),
     )
     bare, where, failed = _git_value(env, (b"safe",), b"bareRepository")
     if failed:
@@ -196,6 +245,12 @@ def _git(env: Env) -> Iterator[Check]:
         breaks="tools that work in bare repos must pass --git-dir",
         fix="git config --global safe.bareRepository explicit",
         where=where,
+        edits=(
+            Edit(
+                target,
+                partial(append_git_value, section="safe", key="bareRepository", value="explicit"),
+            ),
+        ),
     )
 
 
@@ -308,6 +363,7 @@ def _editor(editor: Editor, settings_dir: Path) -> Iterator[Check]:
         breaks="a project's legitimate watch task has to be started by hand",
         fix=f'set "task.allowAutomaticTasks": "off" in {where}',
         where=where,
+        edits=(Edit(path, partial(_set_editor_key, key="task.allowAutomaticTasks", value="off")),),
     )
 
     trust = _setting(settings, "security.workspace.trust.enabled")
@@ -329,7 +385,26 @@ def _editor(editor: Editor, settings_dir: Path) -> Iterator[Check]:
         breaks="you're asked whether to trust each new folder",
         fix=f'set "security.workspace.trust.enabled": true in {where}',
         where=where,
+        edits=(
+            Edit(
+                path, partial(_set_editor_key, key="security.workspace.trust.enabled", value=True)
+            ),
+        ),
     )
+
+
+def _set_editor_key(text: str | None, *, key: str, value: object) -> str:
+    """Set a dotted key at the top level, unless the file nests it."""
+    if text and text.strip():
+        try:
+            parsed = parse_jsonc(text)
+        except ValueError as err:
+            raise CantEditError("it doesn't parse") from err
+        if isinstance(parsed, dict):
+            settings = cast(dict[str, object], parsed)
+            if key not in settings and _setting(settings, key) is not None:
+                raise CantEditError(f"it sets {key} inside a nested object")
+    return set_json_key(text, key, value)
 
 
 def _shown(value: object, default: object) -> str:
@@ -506,6 +581,7 @@ def _claude(claude_dir: Path) -> Iterator[Check]:
         breaks="you approve each project's servers once",
         fix=f'remove "enableAllProjectMcpServers": true from {path}',
         where=str(path),
+        edits=(Edit(path, partial(set_json_key, key="enableAllProjectMcpServers", value=False)),),
     )
     mode = _setting(settings, "permissions.defaultMode")
     yield Check(
@@ -559,8 +635,12 @@ def _codex(codex_dir: Path) -> Iterator[Check]:
             unreadable = True
     if not agent.has_hook(hooks) and agent.has_hook(config):
         hooks_path, hooks = path, config
-    yield _hook_check(
+    check = _hook_check(
         "Codex", hooks_path, hooks, unreadable, ", then trust the hook with /hooks in Codex"
+    )
+    note = "Codex runs the new hook only after you trust it with /hooks"
+    yield dataclasses.replace(
+        check, edits=tuple(dataclasses.replace(e, note=note) for e in check.edits)
     )
 
 
@@ -577,6 +657,107 @@ def _hook_check(
         "findings, when you start it without dontrun guard",
         breaks="the first prompt in each session waits for a scan of the folder",
         fix=f"add the output of 'dontrun hook --print-config' to {path}{extra}",
+        where=str(path),
+        edits=(Edit(path, partial(add_hook, entry=agent.HOOK_ENTRY)),),
+    )
+
+
+def _jsonc_object(path: Path) -> tuple[dict[str, object], bool]:
+    """A JSON-with-comments file as a dict, and whether it failed to parse."""
+    text = _read_small(path)
+    if text is None:
+        return {}, False
+    try:
+        parsed = parse_jsonc(text)
+    except ValueError:
+        return {}, True
+    if not isinstance(parsed, dict):
+        return {}, True
+    return cast(dict[str, object], parsed), False
+
+
+# Gemini CLI 0.4x reads trustedFolders.json as {path: level}. TRUST_PARENT
+# trusts the folder above the listed path, and everything below a trusted
+# folder is trusted too.
+_GEMINI_TRUSTED = {"TRUST_FOLDER", "TRUST_PARENT"}
+
+
+def _gemini(env: Env, gemini_dir: Path) -> Iterator[Check]:
+    path = gemini_dir / "settings.json"
+    settings, unreadable = _jsonc_object(path)
+    # The settings schema's default is true.
+    enabled = _setting(settings, "security.folderTrust.enabled")
+    yield Check(
+        area="Gemini CLI",
+        setting="security.folderTrust.enabled is not false",
+        status=Status.UNREADABLE if unreadable else Status.RISKY if enabled is False else Status.OK,
+        current=_shown(enabled, True),
+        blocks="a project's .gemini/settings.json, MCP servers and .env loading before "
+        "you trust the folder",
+        breaks="Gemini CLI asks whether to trust each new folder",
+        fix=f'set "security": {{"folderTrust": {{"enabled": true}}}} in {path}',
+        where=str(path),
+    )
+    trusted_path = Path(
+        env.environ.get("GEMINI_CLI_TRUSTED_FOLDERS_PATH") or gemini_dir / "trustedFolders.json"
+    )
+    rules, unreadable = _jsonc_object(trusted_path)
+    broad = sorted(
+        folder
+        for folder, level in rules.items()
+        if level in _GEMINI_TRUSTED
+        and _broad(env, str(Path(folder).parent) if level == "TRUST_PARENT" else folder)
+    )
+    yield Check(
+        area="Gemini CLI",
+        setting="no trusted folder over home, Downloads or Desktop",
+        status=Status.UNREADABLE if unreadable else Status.RISKY if broad else Status.OK,
+        current=f"trusts {', '.join(broad)}" if broad else "no broad trusted folder",
+        blocks="project settings, MCP servers and .env files that load without asking, "
+        "in every folder under a trusted one",
+        breaks="you trust each project once",
+        fix=f"remove the broad folders from {trusted_path}",
+        where=str(trusted_path),
+    )
+
+
+def _copilot(env: Env, copilot_dir: Path) -> Iterator[Check]:
+    # trustedFolders lives in config.json, which the CLI manages itself.
+    path = copilot_dir / "config.json"
+    state, unreadable = _jsonc_object(path)
+    folders = state.get("trustedFolders")
+    listed = (
+        [f for f in cast(list[object], folders) if isinstance(f, str)]
+        if isinstance(folders, list)
+        else []
+    )
+    broad = [folder for folder in listed if _broad(env, folder)]
+    yield Check(
+        area="Copilot CLI",
+        setting="no trusted folder over home, Downloads or Desktop",
+        status=Status.UNREADABLE if unreadable else Status.RISKY if broad else Status.OK,
+        current=f"trusts {', '.join(broad)}" if broad else "no broad trusted folder",
+        blocks="project MCP servers and config that load without asking, in every folder "
+        "under a trusted one",
+        breaks="you trust each project once",
+        fix=f"remove the broad folders from trustedFolders in {path}",
+        where=str(path),
+    )
+    path = copilot_dir / "settings.json"
+    settings, unreadable = _jsonc_object(path)
+    mode = settings.get("defaultPermissionMode")
+    yield Check(
+        area="Copilot CLI",
+        setting='defaultPermissionMode is not "allow-all"',
+        status=Status.UNREADABLE
+        if unreadable
+        else Status.RISKY
+        if mode == "allow-all"
+        else Status.OK,
+        current=_shown(mode, None),
+        blocks="commands a project's files talk the agent into running, without a prompt",
+        breaks="the agent asks before running commands",
+        fix=f'remove "defaultPermissionMode": "allow-all" from {path}',
         where=str(path),
     )
 
@@ -618,6 +799,10 @@ def _npm(env: Env) -> Iterator[Check]:
         breaks="packages that build on install, such as esbuild and sharp, need npm rebuild",
         fix=f"add ignore-scripts=true to {path}",
         where=str(path),
+        # A value from the environment wins over the file, so editing it won't help.
+        edits=()
+        if from_env is not None
+        else (Edit(path, partial(append_ini_value, key="ignore-scripts", value="true")),),
     )
 
 
@@ -653,6 +838,12 @@ def _yarn(env: Env) -> Iterator[Check]:
         breaks="packages that build on install need yarn rebuild",
         fix=f"add enableScripts: false to {berry}, or ignore-scripts true to {classic}",
         where=where,
+        edits=(Edit(berry, partial(set_line, key="enableScripts", line="enableScripts: false")),)
+        + (
+            (Edit(classic, partial(set_line, key="ignore-scripts", line="ignore-scripts true")),)
+            if classic.is_file()
+            else ()
+        ),
     )
 
 
@@ -663,6 +854,64 @@ def _classic_yarn_value(path: Path) -> str | None:
         return None
     found = re.findall(r'^\s*"?ignore-scripts"?\s+"?(\w+)"?\s*$', text, re.MULTILINE)
     return found[-1] if found else None
+
+
+# Applying fixes -------------------------------------------------------------
+
+
+def needs_fix(check: Check) -> bool:
+    return check.status in (Status.MISSING, Status.RISKY)
+
+
+@dataclass(frozen=True, slots=True)
+class Applied:
+    path: Path
+    backup: Path | None
+
+
+def backup_path(path: Path, stamp: str) -> Path:
+    return path.with_name(f"{path.name}.dontrun-{stamp}.bak")
+
+
+def stamp_now() -> str:
+    return datetime.now().astimezone().strftime("%Y%m%d-%H%M%S")
+
+
+def apply_edit(edit: Edit, stamp: str, touched: set[Path]) -> Applied:
+    """Make one edit. Raises CantEditError or OSError and then changes nothing.
+
+    `touched` holds the files this run has already changed. The first change
+    to a file that existed before the run copies it to a backup next to it.
+    A symlinked file, as dotfile managers make, is edited where it points.
+    """
+    path = edit.path.resolve() if edit.path.is_symlink() else edit.path
+    old: str | None = None
+    if path.exists():
+        if not path.is_file() or path.stat().st_size > MAX_CONFIG_SIZE:
+            raise CantEditError("it isn't a small regular file")
+        try:
+            old = path.read_text(encoding="utf-8")
+        except UnicodeDecodeError as err:
+            raise CantEditError("it isn't UTF-8 text") from err
+    new = edit.change(old)
+    if edit.folder is not None:
+        edit.folder.mkdir(parents=True, exist_ok=True)
+    backup = None
+    if old is not None and path not in touched:
+        backup = backup_path(path, stamp)
+        if not backup.exists():
+            shutil.copy2(path, backup)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp = path.with_name(f".{path.name}.dontrun-{stamp}.tmp")
+    try:
+        temp.write_text(new, encoding="utf-8")
+        if old is not None:
+            shutil.copymode(path, temp)
+        temp.replace(path)
+    finally:
+        temp.unlink(missing_ok=True)
+    touched.add(path)
+    return Applied(path, backup)
 
 
 # Output ---------------------------------------------------------------------
@@ -716,6 +965,9 @@ def to_text(areas: list[tuple[str, list[Check] | None]], *, color: bool = False)
             lines.append(f"{pad}blocks: {check.blocks}")
             lines.append(f"{pad}breaks: {check.breaks}")
             lines.append(f"{pad}fix: {safe(check.fix)}")
+    fixable = sum(1 for _, checks in areas for c in checks or [] if needs_fix(c) and c.edits)
+    if fixable:
+        lines += ["", f"dontrun harden --apply can make {fixable} of these changes for you."]
     lines += ["", CLOSING]
     return "\n".join(lines)
 

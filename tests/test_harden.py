@@ -415,3 +415,224 @@ def test_summary(tmp_path: Path) -> None:
     write(tmp_path / ".zshrc", OMZ.format(theme='ZSH_THEME="robbyrussell"'))
     line = harden.summary(harden.run(make_env(tmp_path, installed=())))
     assert line == "Your settings: 1 risky, 2 missing, 0 ok."
+
+
+# Gemini CLI and Copilot CLI
+
+
+def test_gemini_cli(tmp_path: Path) -> None:
+    env = make_env(tmp_path)
+    write(tmp_path / ".gemini" / "settings.json", "{}")
+    found = statuses(env)
+    assert found["Gemini CLI", "security.folderTrust.enabled"] is Status.OK
+    assert found["Gemini CLI", "no"] is Status.OK
+    write(
+        tmp_path / ".gemini" / "settings.json",
+        '// c\n{"security": {"folderTrust": {"enabled": false}}}',
+    )
+    write(
+        tmp_path / ".gemini" / "trustedFolders.json",
+        json.dumps({str(tmp_path / "code" / "app"): "TRUST_FOLDER"}),
+    )
+    found = statuses(env)
+    assert found["Gemini CLI", "security.folderTrust.enabled"] is Status.RISKY
+    assert found["Gemini CLI", "no"] is Status.OK
+
+
+@pytest.mark.parametrize(
+    ("folder", "level", "expected"),
+    [
+        ("Downloads", "TRUST_FOLDER", Status.RISKY),
+        ("Downloads/x", "TRUST_PARENT", Status.RISKY),
+        ("code", "TRUST_PARENT", Status.RISKY),
+        ("code/app", "TRUST_PARENT", Status.OK),
+        ("Downloads", "DO_NOT_TRUST", Status.OK),
+    ],
+)
+def test_gemini_trusted_folders(tmp_path: Path, folder: str, level: str, expected: Status) -> None:
+    write(tmp_path / ".gemini" / "trustedFolders.json", json.dumps({str(tmp_path / folder): level}))
+    assert statuses(make_env(tmp_path))["Gemini CLI", "no"] is expected
+
+
+def test_copilot_cli(tmp_path: Path) -> None:
+    copilot = tmp_path / ".copilot"
+    write(copilot / "config.json", "// managed\n" + json.dumps({"trustedFolders": [str(tmp_path)]}))
+    write(copilot / "settings.json", '{"defaultPermissionMode": "allow-all"}')
+    found = statuses(make_env(tmp_path))
+    assert found["Copilot CLI", "no"] is Status.RISKY
+    assert found["Copilot CLI", "defaultPermissionMode"] is Status.RISKY
+    write(copilot / "config.json", json.dumps({"trustedFolders": [str(tmp_path / "code")]}))
+    write(copilot / "settings.json", '{"defaultPermissionMode": "manual"}')
+    found = statuses(make_env(tmp_path))
+    assert found["Copilot CLI", "no"] is Status.OK
+    assert found["Copilot CLI", "defaultPermissionMode"] is Status.OK
+
+
+def test_new_agents_not_installed(tmp_path: Path) -> None:
+    assert not installed_areas(make_env(tmp_path)) & {"Gemini CLI", "Copilot CLI"}
+    found = installed_areas(make_env(tmp_path, installed=("gemini", "copilot")))
+    assert {"Gemini CLI", "Copilot CLI"} <= found
+
+
+# --apply
+
+
+def apply_all(env: Env, stamp: str = "1") -> list[harden.Check]:
+    """Apply every edit, like --apply --yes. Returns the checks it couldn't fix."""
+    left: list[harden.Check] = []
+    touched: set[Path] = set()
+    for _, checks in harden.run(env):
+        for check in checks or []:
+            if not harden.needs_fix(check):
+                continue
+            if not check.edits:
+                left.append(check)
+            for edit in check.edits:
+                harden.apply_edit(edit, stamp, touched)
+    return left
+
+
+def fixable_home(tmp_path: Path) -> Env:
+    write(tmp_path / ".gitconfig", "[user]\n\tname = x\n")
+    write(tmp_path / ".npmrc", "registry=https://registry.npmjs.org/\n")
+    write(tmp_path / ".yarnrc", "ignore-scripts false\n")
+    settings = tmp_path / MAC_SUPPORT / "Cursor" / "User" / "settings.json"
+    write(settings, '// mine\n{\n    "editor.tabSize": 4,\n}\n')
+    (tmp_path / MAC_SUPPORT / "Code" / "User").mkdir(parents=True)
+    write(tmp_path / ".claude" / "settings.json", '{"enableAllProjectMcpServers": true}')
+    (tmp_path / ".codex").mkdir()
+    return make_env(tmp_path)
+
+
+def test_apply_fixes_every_edit(tmp_path: Path) -> None:
+    env = fixable_home(tmp_path)
+    assert apply_all(env) == []
+    after = harden.run(env)
+    assert {c.status for _, checks in after for c in checks or []} == {Status.OK}
+    assert (tmp_path / ".config" / "git" / "no-hooks").is_dir()
+    assert (tmp_path / ".gitconfig").read_text().startswith("[user]\n\tname = x\n[core]")
+    cursor = (tmp_path / MAC_SUPPORT / "Cursor" / "User" / "settings.json").read_text()
+    assert cursor.startswith("// mine\n") and '"editor.tabSize": 4' in cursor
+    claude = json.loads((tmp_path / ".claude" / "settings.json").read_text())
+    assert claude["enableAllProjectMcpServers"] is False
+
+
+def test_apply_backs_up_each_file_once(tmp_path: Path) -> None:
+    env = fixable_home(tmp_path)
+    original = (tmp_path / ".gitconfig").read_text()
+    apply_all(env, stamp="s")
+    assert (tmp_path / ".gitconfig.dontrun-s.bak").read_text() == original
+    assert (tmp_path / ".claude" / "settings.json.dontrun-s.bak").is_file()
+    # Files that didn't exist get no backup.
+    assert not list((tmp_path / ".codex").glob("*.bak"))
+    assert len(list(tmp_path.rglob("*.bak"))) == 5
+    assert not list(tmp_path.rglob("*.tmp"))
+
+
+def test_apply_is_idempotent(tmp_path: Path) -> None:
+    env = fixable_home(tmp_path)
+    apply_all(env, stamp="a")
+    first = {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()}
+    assert apply_all(env, stamp="b") == []
+    second = {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()}
+    assert first == second
+
+
+def test_apply_follows_a_symlink(tmp_path: Path) -> None:
+    dotfiles = tmp_path / "dotfiles" / "gitconfig"
+    write(dotfiles, "[user]\n\tname = x\n")
+    (tmp_path / ".gitconfig").symlink_to(dotfiles)
+    apply_all(make_env(tmp_path, installed=()))
+    assert (tmp_path / ".gitconfig").is_symlink()
+    assert "hooksPath" in dotfiles.read_text()
+
+
+def test_apply_writes_to_the_xdg_git_config(tmp_path: Path) -> None:
+    write(tmp_path / ".config" / "git" / "config", "[user]\n\tname = x\n")
+    apply_all(make_env(tmp_path, installed=()))
+    assert not (tmp_path / ".gitconfig").exists()
+    assert "bareRepository = explicit" in (tmp_path / ".config" / "git" / "config").read_text()
+
+
+def test_apply_refuses_what_it_cant_edit(tmp_path: Path) -> None:
+    settings = tmp_path / MAC_SUPPORT / "Code" / "User" / "settings.json"
+    write(settings, '{"task": {"allowAutomaticTasks": "on"}}')
+    write(tmp_path / ".claude" / "settings.json", '{"model": "x", // c\n}')
+    env = make_env(tmp_path, installed=())
+    checks = {c.setting.split()[0]: c for _, cs in harden.run(env) for c in cs or []}
+    before = settings.read_text()
+    with pytest.raises(harden.CantEditError):
+        harden.apply_edit(checks["task.allowAutomaticTasks"].edits[0], "1", set())
+    with pytest.raises(harden.CantEditError):
+        harden.apply_edit(checks["dontrun"].edits[0], "1", set())
+    assert settings.read_text() == before
+    assert not list(tmp_path.rglob("*.bak"))
+
+
+def test_apply_leaves_manual_fixes(tmp_path: Path) -> None:
+    write(
+        tmp_path / ".claude" / "settings.json",
+        '{"permissions": {"defaultMode": "bypassPermissions"}}',
+    )
+    left = apply_all(make_env(tmp_path, installed=()))
+    assert [c.setting for c in left] == ['permissions.defaultMode is not "bypassPermissions"']
+
+
+def test_apply_skips_npm_set_in_the_environment(tmp_path: Path) -> None:
+    env = make_env(tmp_path, environ={"NPM_CONFIG_IGNORE_SCRIPTS": "false"})
+    left = apply_all(env)
+    assert "ignore-scripts=true" in [c.setting for c in left]
+    assert not (tmp_path / ".npmrc").exists()
+
+
+def test_cli_apply_yes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    env = fixable_home(tmp_path)
+    monkeypatch.setattr(Env, "current", lambda: env)
+    assert cli.run(["harden", "--apply", "--yes"]) == 0
+    out = capsys.readouterr().out
+    assert "changed " in out and "backup: " in out
+    assert "/hooks" in out
+    last = out.splitlines()[-1]
+    assert last.startswith("Changed ") and "missing" not in last and "risky" not in last
+
+
+def test_cli_apply_asks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    env = fixable_home(tmp_path)
+    monkeypatch.setattr(Env, "current", lambda: env)
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+    answers = iter(["y"] + ["n"] * 50)
+
+    def answer(_prompt: str) -> str:
+        return next(answers)
+
+    monkeypatch.setattr("builtins.input", answer)
+    before = (tmp_path / ".npmrc").read_text()
+    assert cli.run(["harden", "--apply"]) == 1
+    out = capsys.readouterr().out
+    assert out.count("changed ") == 1
+    assert "skipped" in out
+    assert (tmp_path / ".npmrc").read_text() == before
+
+
+def test_cli_apply_needs_a_terminal_or_yes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(Env, "current", lambda: make_env(tmp_path))
+    monkeypatch.setattr("sys.stdin.isatty", lambda: False)
+    with pytest.raises(SystemExit) as raised:
+        cli.run(["harden", "--apply"])
+    assert raised.value.code == 3
+    assert "--yes" in capsys.readouterr().err
+    assert not list(tmp_path.iterdir())
+    with pytest.raises(SystemExit):
+        cli.run(["harden", "--yes"])
+
+
+def test_apply_backs_up_only_files_that_existed(tmp_path: Path) -> None:
+    apply_all(make_env(tmp_path, installed=()))
+    assert "bareRepository" in (tmp_path / ".gitconfig").read_text()
+    assert not list(tmp_path.rglob("*.bak"))

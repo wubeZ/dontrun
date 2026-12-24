@@ -35,6 +35,13 @@ When it scans a repo URL:
 - It stops when the download passes `--max-total-size`, and indexes the pack
   with the same size limits as a local `.git`.
 
+When it runs as `dontrun harden`:
+
+- It reads only your own config files and runs no program, git included.
+- It writes only with `--apply`, only the config files it lists, and only
+  after asking, unless you pass `--yes`. It copies each file to a backup
+  before it changes it.
+
 When it runs as `dontrun guard` or `dontrun hook`:
 
 - `guard` runs only the command you give it, found in a `PATH` folder
