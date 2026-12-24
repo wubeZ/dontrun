@@ -6,6 +6,10 @@ follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `dontrun https://host/owner/repo` fetches every branch and tag of a public repo over HTTPS into memory and scans them, with nothing checked out or written to disk. `--no-branches` fetches only the default branch. It works with any host that serves git over HTTPS, such as GitHub, GitLab, Bitbucket, Codeberg, Gitea and Forgejo, and a link to a page of the repo, such as `.../tree/main`, scans the whole repo. The download stops at `--max-total-size`, and dontrun indexes the pack itself with the same size limits as a local `.git`, because dulwich's indexer resolves deltas without a limit. It fetches only over `https://`, refuses redirects to other schemes and the dumb HTTP protocol, sends no credentials, and reads no git config.
+
 ### Changed
 
 - `setup-py`, `conftest` and `pth-import` treat a dynamic import as running something when `importlib.import_module` loads a command, network or decode module such as `subprocess`, `os`, `socket` or `base64`, under any alias the file gives it. A module name hidden with `+`, `join()`, `[::-1]`, `chr()` or `decode()` counts too. A plain variable or f-string doesn't, because plugin loaders and Django settings use them. A `from subprocess import` that continues on the next line after a backslash is now read in full.

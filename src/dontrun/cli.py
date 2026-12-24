@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 from typing import NoReturn
 
-from dontrun import __version__
+from dontrun import __version__, remote
 from dontrun import demo as demo_module
 from dontrun import harden as harden_module
 from dontrun.report import exit_code, safe, to_json, to_text
@@ -45,12 +45,16 @@ def _build_parser() -> argparse.ArgumentParser:
             "or 'dontrun harden' to check your own git, editor and npm settings."
         ),
     )
-    parser.add_argument("target", type=Path, help="folder or .zip to scan")
+    parser.add_argument(
+        "target",
+        help="folder or .zip to scan, or an https:// repo URL to fetch into memory and scan",
+    )
     _add_format(parser)
     parser.add_argument(
         "--no-branches",
         action="store_true",
-        help="scan only the files as given, not every branch and tag in .git",
+        help="scan only the files as given, not every branch and tag in .git; for a URL, "
+        "fetch and scan only the default branch",
     )
     parser.add_argument(
         "--min-severity",
@@ -79,7 +83,7 @@ def _build_parser() -> argparse.ArgumentParser:
         type=int,
         metavar="MB",
         default=defaults.max_total_size // MIB,
-        help="stop reading a zip past this unpacked size (default: %(default)s)",
+        help="stop reading a zip or a fetched repo past this unpacked size (default: %(default)s)",
     )
     zips.add_argument(
         "--max-entries",
@@ -187,14 +191,20 @@ def run(argv: list[str] | None = None) -> int:
         max_entries=args.max_entries,
         max_ratio=args.max_ratio,
     )
-    target: Path = args.target
+    target: str = args.target
+    url = remote.is_url(target)
     try:
-        tree = open_tree(target, limits)
+        tree = (
+            remote.fetch(target, limits, all_refs=not args.no_branches)
+            if url
+            else open_tree(Path(target), limits)
+        )
     except NotScannable as err:
         print(f"dontrun: {safe(str(err))}", file=sys.stderr)
         return EXIT_ERROR
     with tree:
-        result = scan_all(tree, limits, branches=not args.no_branches)
+        # A fetched repo has no working tree, only refs, so its refs are always scanned.
+        result = scan_all(tree, limits, branches=url or not args.no_branches)
     floor = Severity.CRITICAL if args.min_severity == "critical" else Severity.WARNING
     patterns: list[str] = args.exclude
     result.findings = [
@@ -202,7 +212,7 @@ def run(argv: list[str] | None = None) -> int:
         for f in result.findings
         if f.severity >= floor and not any(fnmatch.fnmatchcase(f.path, p) for p in patterns)
     ]
-    return _report(str(target), result, args.format)
+    return _report(tree.label if url else target, result, args.format)
 
 
 def main() -> NoReturn:

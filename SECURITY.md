@@ -25,6 +25,16 @@ dontrun reads files and reports what it finds. When it scans a folder or zip:
 - Its output escapes terminal control codes and bidirectional characters, so
   a file can't rewrite what you see in the terminal.
 
+When it scans a repo URL:
+
+- It fetches only over `https://`, and refuses a redirect to any other
+  scheme.
+- It sends no credentials, reads no git config and runs no credential
+  helper or other program.
+- It keeps the fetched pack in memory and writes nothing to disk.
+- It stops when the download passes `--max-total-size`, and indexes the pack
+  with the same size limits as a local `.git`.
+
 Any way to break one of these is a security bug. Examples: a file that makes
 dontrun run code, write a file, follow a symlink out of
 the scanned folder, hang, or print raw escape codes.
