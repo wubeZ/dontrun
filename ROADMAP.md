@@ -34,12 +34,15 @@ These hold for every change. Breaking one is a security bug (see [SECURITY.md](S
 - Payloads hidden in fake fonts, images, 3D models and media files, and the loaders that read and run them.
 - Fewer false alarms on normal projects, for install hooks that a project install doesn't reach, test fixtures, minified bundles, committed virtualenvs and tool config in subfolders.
 
+## Done in 0.4.0
+
+- Scanning a repository URL from any host that serves git over HTTPS, fetched into memory without cloning it.
+
 ## Next
 
 - A GitHub Action that scans pull requests for newly added files that run on their own, such as a `postinstall` script, a folder-open task or an agent hook.
 - `dontrun watch`, which scans new zips and project folders in Downloads ([#8](https://github.com/wubeZ/dontrun/issues/8)).
 - `dontrun harden --apply` to make the changes after a backup, and checks for more agents such as Cursor and Gemini CLI ([#9](https://github.com/wubeZ/dontrun/issues/9)).
-- Scanning a repository URL without cloning it ([#10](https://github.com/wubeZ/dontrun/issues/10)).
 - A web page that scans a zip in the browser, with nothing uploaded ([#11](https://github.com/wubeZ/dontrun/issues/11)).
 - A "Scan with dontrun" action in the file manager ([#12](https://github.com/wubeZ/dontrun/issues/12)).
 - A scan before an AI coding agent starts in a project ([#13](https://github.com/wubeZ/dontrun/issues/13)).

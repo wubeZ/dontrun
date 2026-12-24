@@ -6,6 +6,8 @@ follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-25
+
 ### Added
 
 - `dontrun https://host/owner/repo` fetches every branch and tag of a public repo over HTTPS into memory and scans them, with nothing checked out or written to disk. `--no-branches` fetches only the default branch. It works with any host that serves git over HTTPS, such as GitHub, GitLab, Bitbucket, Codeberg, Gitea and Forgejo, and a link to a page of the repo, such as `.../tree/main`, scans the whole repo. The download stops at `--max-total-size`, and dontrun indexes the pack itself with the same size limits as a local `.git`, because dulwich's indexer resolves deltas without a limit. It fetches only over `https://`, refuses redirects to other schemes and the dumb HTTP protocol, sends no credentials, and reads no git config.
@@ -100,7 +102,8 @@ follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 - Not yet tested against a large set of real malicious repos. Detection is
   only as good as the rules in `docs/rules.md`.
 
-[Unreleased]: https://github.com/wubeZ/dontrun/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/wubeZ/dontrun/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/wubeZ/dontrun/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/wubeZ/dontrun/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/wubeZ/dontrun/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/wubeZ/dontrun/compare/v0.1.0...v0.2.0
