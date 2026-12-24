@@ -11,14 +11,16 @@ import hashlib
 import io
 import posixpath
 import zlib
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
 from dulwich.object_format import SHA1
 from dulwich.objects import Commit, ObjectID, ShaFile, Tag, Tree
-from dulwich.pack import PackIndex, load_pack_index_file
+from dulwich.pack import PackIndex, load_pack_index_file, write_pack_index_v2
 
-from dontrun.tree import FileTree
+from dontrun.finding import Finding
+from dontrun.tree import Entry, FileTree
 
 TYPE_NAMES = {1: b"commit", 2: b"tree", 3: b"blob", 4: b"tag"}
 _TYPE_NUMS = {v: k for k, v in TYPE_NAMES.items()}
@@ -53,9 +55,19 @@ class Ref:
 
 
 class _Pack:
-    def __init__(self, index: PackIndex, data: bytes) -> None:
+    def __init__(self, index: "PackIndex | _OffsetIndex", data: bytes) -> None:
         self.index = index
         self.data = memoryview(data)
+
+
+class _OffsetIndex:
+    """A pack index that index_pack fills in as it hashes each object."""
+
+    def __init__(self) -> None:
+        self.offsets: dict[str, int] = {}
+
+    def object_offset(self, sha: ObjectID) -> int:
+        return self.offsets[sha.decode()]
 
 
 class ObjectReader:
@@ -329,3 +341,148 @@ def _text(tree: FileTree, path: str) -> str:
 
 def _is_sha(value: str) -> bool:
     return len(value) == 40 and all(c in "0123456789abcdef" for c in value)
+
+
+def index_pack(data: bytes, max_object: int, max_total: int) -> bytes:
+    """Build a version 2 pack index for a pack file, such as one fetched over HTTPS.
+
+    dulwich's own indexer resolves deltas with no size limit, so this walks the
+    pack with the same limits as ObjectReader: each object at most `max_object`
+    bytes, and all of them together at most `max_total`. It raises GitReadError
+    on a corrupt or truncated pack, and BudgetExceeded past `max_total`.
+    """
+    view = memoryview(data)
+    if len(view) < 32 or bytes(view[:4]) != b"PACK":
+        raise GitReadError("not a pack file")
+    version = int.from_bytes(view[4:8], "big")
+    count = int.from_bytes(view[8:12], "big")
+    if version not in (2, 3):
+        raise GitReadError(f"unsupported pack version {version}")
+    checksum = bytes(view[-20:])
+    if hashlib.sha1(view[:-20], usedforsecurity=False).digest() != checksum:
+        raise GitReadError("pack checksum doesn't match")
+    body = view[:-20]
+
+    # Find where each entry starts and ends. Only the headers and the length
+    # of each zlib stream matter here, so inflated data is thrown away.
+    spans: list[tuple[int, int]] = []
+    pos = 12
+    for _ in range(count):
+        start = pos
+        if pos >= len(body):
+            raise GitReadError("pack ends before its last object")
+        c = body[pos]
+        pos += 1
+        type_num = (c >> 4) & 7
+        shift = 4
+        while c & 0x80:
+            if pos >= len(body) or shift > 63:
+                raise GitReadError("bad pack entry header")
+            c = body[pos]
+            pos += 1
+            shift += 7
+        if type_num == _OFS_DELTA:
+            while True:
+                if pos >= len(body):
+                    raise GitReadError("bad delta base offset")
+                c = body[pos]
+                pos += 1
+                if not c & 0x80:
+                    break
+        elif type_num == _REF_DELTA:
+            pos += 20
+        elif type_num not in TYPE_NAMES:
+            raise GitReadError(f"unknown pack object type {type_num}")
+        pos = _zlib_end(body, pos, max_object)
+        spans.append((start, pos))
+    if pos != len(body):
+        raise GitReadError("pack has data after its last object")
+
+    index = _OffsetIndex()
+    pack = _Pack(index, data)
+    reader = _PackReader(pack, max_object, max_total)
+    pending = [start for start, _ in spans]
+    while pending:
+        # A REF_DELTA names its base by SHA-1, so it can only be read once the
+        # base has been hashed. Each pass reads what it can.
+        waiting: list[int] = []
+        for offset in pending:
+            try:
+                type_num, content = reader.unpack_at(offset)
+            except _BaseNotFound:
+                waiting.append(offset)
+                continue
+            index.offsets.setdefault(_object_sha(type_num, content), offset)
+        if len(waiting) == len(pending):
+            raise GitReadError("pack has deltas against objects it doesn't hold")
+        pending = waiting
+
+    crcs = {start: zlib.crc32(body[start:end]) for start, end in spans}
+    entries = sorted(
+        (bytes.fromhex(sha), offset, crcs[offset]) for sha, offset in index.offsets.items()
+    )
+    out = io.BytesIO()
+    write_pack_index_v2(out, entries, checksum)
+    return out.getvalue()
+
+
+def _zlib_end(data: memoryview, pos: int, limit: int) -> int:
+    """Where the zlib stream starting at `pos` ends, or GitReadError."""
+    d = zlib.decompressobj()
+    try:
+        out = d.decompress(data[pos:], limit + 1)
+    except zlib.error as err:
+        raise GitReadError(f"corrupt zlib data: {err}") from err
+    if len(out) > limit:
+        raise GitReadError("object unpacks past the size limit")
+    if not d.eof:
+        raise GitReadError("pack ends inside an object")
+    return len(data) - len(d.unused_data)
+
+
+class _NoFiles:
+    """An empty FileTree: a _PackReader reads only the pack it's given."""
+
+    @property
+    def label(self) -> str:
+        return ""
+
+    @property
+    def entries(self) -> Mapping[str, Entry]:
+        return {}
+
+    @property
+    def issues(self) -> list[Finding]:
+        return []
+
+    def read(self, path: str) -> bytes | None:
+        return None
+
+    def close(self) -> None:
+        pass
+
+
+_NO_FILES = _NoFiles()
+
+
+class _BaseNotFound(GitReadError):
+    """A REF_DELTA's base isn't hashed yet."""
+
+
+class _PackReader(ObjectReader):
+    """An ObjectReader over one pack and nothing else, for index_pack."""
+
+    def __init__(self, pack: _Pack, max_object: int, max_total: int) -> None:
+        super().__init__(_NO_FILES, "", max_object, max_total)
+        self._packs = [pack]
+        self._pack = pack
+
+    def unpack_at(self, offset: int) -> tuple[int, bytes]:
+        return self._unpack_at(self._pack, offset, 0)
+
+    def _get(self, sha: str, depth: int) -> tuple[int, bytes]:
+        try:
+            offset = self._pack.index.object_offset(ObjectID(sha.encode()))
+        except KeyError:
+            raise _BaseNotFound(sha) from None
+        return self._unpack_at(self._pack, offset, depth)
