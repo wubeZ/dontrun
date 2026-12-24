@@ -9,6 +9,7 @@ follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 ### Changed
 
 - `setup-py`, `conftest` and `pth-import` treat a dynamic import as running something when `importlib.import_module` loads a command, network or decode module such as `subprocess`, `os`, `socket` or `base64`, under any alias the file gives it. A module name hidden with `+`, `join()`, `[::-1]`, `chr()` or `decode()` counts too. A plain variable or f-string doesn't, because plugin loaders and Django settings use them. A `from subprocess import` that continues on the next line after a backslash is now read in full.
+- Content findings in data files under fixture folders are warnings whatever the folder's case, so `Tests/Fixtures/` counts like `tests/fixtures/`.
 
 ## [0.3.1] - 2026-12-24
 

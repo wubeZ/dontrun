@@ -329,7 +329,7 @@ _BUNDLE_RULES = frozenset({"content-decode-exec", "content-bidi"})
 
 def _is_fixture_data(path: str) -> bool:
     folders = path.split("/")[:-1]
-    return _ext(path) in _FIXTURE_EXT and any(part in _FIXTURE_DIRS for part in folders)
+    return _ext(path) in _FIXTURE_EXT and any(part.lower() in _FIXTURE_DIRS for part in folders)
 
 
 def _is_bundle(path: str, size: int, text: str) -> bool:

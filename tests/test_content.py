@@ -186,10 +186,12 @@ HOSTILE: dict[str, tuple[dict[str, str | bytes], set[tuple[str, str, str]]]] = {
         {
             "test/test-pages/news/source.html": SAVED_SCRIPT,
             "spec/fixtures/ad.json": json.dumps({"ad": B64_PAYLOAD}),
+            "Tests/Fixtures/ad.json": json.dumps({"ad": B64_PAYLOAD}),
         },
         {
             (W, "content-remote-eval", "test/test-pages/news/source.html"),
             (W, "content-encoded-payload", "spec/fixtures/ad.json"),
+            (W, "content-encoded-payload", "Tests/Fixtures/ad.json"),
         },
     ),
     "the same in a test file or a page outside fixtures": (
