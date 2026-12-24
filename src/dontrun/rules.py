@@ -88,7 +88,8 @@ _RULES: tuple[Rule, ...] = (
     Rule(
         "git-config-include", "Git", W,
         "A git config that includes another file",
-        "Included files can set the same command keys, and dontrun doesn't follow includes yet.",
+        "Included files can set the same command keys. dontrun doesn't read them, because an "
+        "include can point at any file on your machine.",
         "Read the included file, or remove the include.",
     ),
     Rule(
