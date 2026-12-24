@@ -6,6 +6,8 @@ follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-24
+
 ### Security
 
 - A scanned project's `.git/config`, `config.worktree` or `.gitmodules` could make dontrun read any file on the machine through `[include]` or `[includeIf]`, because dulwich follows includes by default. Parts of that file could appear in the report, in the parse error or as a flagged setting, and a named pipe hung the scan. dontrun now parses these files without following includes, and still warns about the include with `git-config-include`. A committed `.gitmodules` was enough, so a plain clone could trigger the hang. Affects 0.1.0 to 0.3.0. Reported by manasseh-fikadu in GHSA-vh4g-j7v2-vcmg.
@@ -87,7 +89,8 @@ follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 - Not yet tested against a large set of real malicious repos. Detection is
   only as good as the rules in `docs/rules.md`.
 
-[Unreleased]: https://github.com/wubeZ/dontrun/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/wubeZ/dontrun/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/wubeZ/dontrun/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/wubeZ/dontrun/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/wubeZ/dontrun/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/wubeZ/dontrun/releases/tag/v0.1.0
