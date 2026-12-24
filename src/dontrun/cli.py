@@ -10,6 +10,7 @@ import contextlib
 import fnmatch
 import os
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import NoReturn
 
@@ -132,17 +133,84 @@ def demo(argv: list[str]) -> int:
 
 
 def harden(argv: list[str]) -> int:
-    """Check your own git, editor and npm settings. Reads them; changes nothing."""
+    """Check your own git, editor, package manager and AI agent settings.
+
+    Changes nothing unless you pass --apply.
+    """
     parser = _Parser(prog="dontrun harden", description=harden.__doc__)
-    parser.add_argument("--json", action="store_true", help="print JSON instead of text")
+    output = parser.add_mutually_exclusive_group()
+    output.add_argument("--json", action="store_true", help="print JSON instead of text")
+    output.add_argument(
+        "--apply",
+        action="store_true",
+        help="make the missing changes in your config files, asking before each one",
+    )
+    parser.add_argument(
+        "--yes", action="store_true", help="with --apply, make every change without asking"
+    )
     args = parser.parse_args(argv)
-    areas = harden_module.run(harden_module.Env.current())
+    if args.yes and not args.apply:
+        parser.error("--yes only works with --apply")
+    env = harden_module.Env.current()
+    areas = harden_module.run(env)
     if args.json:
         print(harden_module.to_json(areas))
-    else:
-        color = sys.stdout.isatty() and "NO_COLOR" not in os.environ
+        return harden_module.exit_code(areas)
+    color = sys.stdout.isatty() and "NO_COLOR" not in os.environ
+    if not args.apply:
         print(harden_module.to_text(areas, color=color))
-    return harden_module.exit_code(areas)
+        return harden_module.exit_code(areas)
+    if not args.yes and not sys.stdin.isatty():
+        parser.error("--apply asks before each change; pass --yes to make them all without asking")
+    return _apply(env, areas, ask=None if args.yes else _ask)
+
+
+def _ask(question: str) -> bool:
+    try:
+        return input(f"{question} [y/N] ").strip().lower() in ("y", "yes")
+    except EOFError:
+        return False
+
+
+def _apply(
+    env: harden_module.Env,
+    areas: list[tuple[str, list[harden_module.Check] | None]],
+    ask: Callable[[str], bool] | None,
+) -> int:
+    """Offer each fix --apply can make, then show the settings again."""
+    stamp = harden_module.stamp_now()
+    by_hand: list[harden_module.Check] = []
+    touched: set[Path] = set()
+    for check in (c for _, checks in areas for c in checks or [] if harden_module.needs_fix(c)):
+        if not check.edits:
+            by_hand.append(check)
+            continue
+        print(f"{check.area}: {check.setting}")
+        print(f"  breaks: {check.breaks}")
+        files = ", ".join(safe(str(edit.path)) for edit in check.edits)
+        if ask is not None and not ask(f"  Change {files}?"):
+            print("  skipped")
+            continue
+        for edit in check.edits:
+            try:
+                applied = harden_module.apply_edit(edit, stamp, touched)
+            except (harden_module.CantEditError, OSError) as err:
+                print(f"  didn't change {safe(str(edit.path))}: {safe(str(err))}")
+                by_hand.append(check)
+                break
+            backup = f" (backup: {safe(str(applied.backup))})" if applied.backup else ""
+            print(f"  changed {safe(str(applied.path))}{backup}")
+            if edit.note:
+                print(f"  next: {edit.note}")
+    if by_hand:
+        print("\nChange these by hand:")
+        for check in by_hand:
+            print(f"  {check.area}: {check.setting}")
+            print(f"    fix: {safe(check.fix)}")
+    after = harden_module.run(env)
+    changed = len(touched)
+    print(f"\nChanged {changed} file{'s' if changed != 1 else ''}. {harden_module.summary(after)}")
+    return harden_module.exit_code(after)
 
 
 def guard(argv: list[str]) -> int:

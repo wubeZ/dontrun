@@ -195,10 +195,15 @@ def hook(raw: str, cache: HookCache, home: Path, limits: Limits) -> HookReply:
     return HookReply(0)
 
 
+# One UserPromptSubmit hook group, as Claude Code and Codex read it.
+HOOK_ENTRY: Mapping[str, object] = {
+    "hooks": [{"type": "command", "command": "dontrun hook", "timeout": 120}]
+}
+
+
 def hook_config() -> str:
     """The hooks block for Claude Code's settings.json or Codex's hooks.json."""
-    entry = {"hooks": [{"type": "command", "command": "dontrun hook", "timeout": 120}]}
-    return json.dumps({"hooks": {"UserPromptSubmit": [entry]}}, indent=2)
+    return json.dumps({"hooks": {"UserPromptSubmit": [HOOK_ENTRY]}}, indent=2)
 
 
 def has_hook(config: Mapping[str, object]) -> bool:
