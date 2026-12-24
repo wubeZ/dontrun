@@ -417,6 +417,63 @@ def test_summary(tmp_path: Path) -> None:
     assert line == "Your settings: 1 risky, 2 missing, 0 ok."
 
 
+# Gemini CLI and Copilot CLI
+
+
+def test_gemini_cli(tmp_path: Path) -> None:
+    env = make_env(tmp_path)
+    write(tmp_path / ".gemini" / "settings.json", "{}")
+    found = statuses(env)
+    assert found["Gemini CLI", "security.folderTrust.enabled"] is Status.OK
+    assert found["Gemini CLI", "no"] is Status.OK
+    write(
+        tmp_path / ".gemini" / "settings.json",
+        '// c\n{"security": {"folderTrust": {"enabled": false}}}',
+    )
+    write(
+        tmp_path / ".gemini" / "trustedFolders.json",
+        json.dumps({str(tmp_path / "code" / "app"): "TRUST_FOLDER"}),
+    )
+    found = statuses(env)
+    assert found["Gemini CLI", "security.folderTrust.enabled"] is Status.RISKY
+    assert found["Gemini CLI", "no"] is Status.OK
+
+
+@pytest.mark.parametrize(
+    ("folder", "level", "expected"),
+    [
+        ("Downloads", "TRUST_FOLDER", Status.RISKY),
+        ("Downloads/x", "TRUST_PARENT", Status.RISKY),
+        ("code", "TRUST_PARENT", Status.RISKY),
+        ("code/app", "TRUST_PARENT", Status.OK),
+        ("Downloads", "DO_NOT_TRUST", Status.OK),
+    ],
+)
+def test_gemini_trusted_folders(tmp_path: Path, folder: str, level: str, expected: Status) -> None:
+    write(tmp_path / ".gemini" / "trustedFolders.json", json.dumps({str(tmp_path / folder): level}))
+    assert statuses(make_env(tmp_path))["Gemini CLI", "no"] is expected
+
+
+def test_copilot_cli(tmp_path: Path) -> None:
+    copilot = tmp_path / ".copilot"
+    write(copilot / "config.json", "// managed\n" + json.dumps({"trustedFolders": [str(tmp_path)]}))
+    write(copilot / "settings.json", '{"defaultPermissionMode": "allow-all"}')
+    found = statuses(make_env(tmp_path))
+    assert found["Copilot CLI", "no"] is Status.RISKY
+    assert found["Copilot CLI", "defaultPermissionMode"] is Status.RISKY
+    write(copilot / "config.json", json.dumps({"trustedFolders": [str(tmp_path / "code")]}))
+    write(copilot / "settings.json", '{"defaultPermissionMode": "manual"}')
+    found = statuses(make_env(tmp_path))
+    assert found["Copilot CLI", "no"] is Status.OK
+    assert found["Copilot CLI", "defaultPermissionMode"] is Status.OK
+
+
+def test_new_agents_not_installed(tmp_path: Path) -> None:
+    assert not installed_areas(make_env(tmp_path)) & {"Gemini CLI", "Copilot CLI"}
+    found = installed_areas(make_env(tmp_path, installed=("gemini", "copilot")))
+    assert {"Gemini CLI", "Copilot CLI"} <= found
+
+
 # --apply
 
 

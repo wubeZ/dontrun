@@ -107,6 +107,12 @@ def run(env: Env) -> list[tuple[str, list[Check] | None]]:
     codex_dir = Path(env.environ.get("CODEX_HOME") or env.home / ".codex")
     installed = codex_dir.is_dir() or env.which("codex")
     areas.append(("Codex", list(_codex(codex_dir)) if installed else None))
+    gemini_dir = Path(env.environ.get("GEMINI_CLI_HOME") or env.home) / ".gemini"
+    installed = gemini_dir.is_dir() or env.which("gemini")
+    areas.append(("Gemini CLI", list(_gemini(env, gemini_dir)) if installed else None))
+    copilot_dir = Path(env.environ.get("COPILOT_HOME") or env.home / ".copilot")
+    installed = copilot_dir.is_dir() or env.which("copilot")
+    areas.append(("Copilot CLI", list(_copilot(env, copilot_dir)) if installed else None))
     return areas
 
 
@@ -653,6 +659,106 @@ def _hook_check(
         fix=f"add the output of 'dontrun hook --print-config' to {path}{extra}",
         where=str(path),
         edits=(Edit(path, partial(add_hook, entry=agent.HOOK_ENTRY)),),
+    )
+
+
+def _jsonc_object(path: Path) -> tuple[dict[str, object], bool]:
+    """A JSON-with-comments file as a dict, and whether it failed to parse."""
+    text = _read_small(path)
+    if text is None:
+        return {}, False
+    try:
+        parsed = parse_jsonc(text)
+    except ValueError:
+        return {}, True
+    if not isinstance(parsed, dict):
+        return {}, True
+    return cast(dict[str, object], parsed), False
+
+
+# Gemini CLI 0.4x reads trustedFolders.json as {path: level}. TRUST_PARENT
+# trusts the folder above the listed path, and everything below a trusted
+# folder is trusted too.
+_GEMINI_TRUSTED = {"TRUST_FOLDER", "TRUST_PARENT"}
+
+
+def _gemini(env: Env, gemini_dir: Path) -> Iterator[Check]:
+    path = gemini_dir / "settings.json"
+    settings, unreadable = _jsonc_object(path)
+    # The settings schema's default is true.
+    enabled = _setting(settings, "security.folderTrust.enabled")
+    yield Check(
+        area="Gemini CLI",
+        setting="security.folderTrust.enabled is not false",
+        status=Status.UNREADABLE if unreadable else Status.RISKY if enabled is False else Status.OK,
+        current=_shown(enabled, True),
+        blocks="a project's .gemini/settings.json, MCP servers and .env loading before "
+        "you trust the folder",
+        breaks="Gemini CLI asks whether to trust each new folder",
+        fix=f'set "security": {{"folderTrust": {{"enabled": true}}}} in {path}',
+        where=str(path),
+    )
+    trusted_path = Path(
+        env.environ.get("GEMINI_CLI_TRUSTED_FOLDERS_PATH") or gemini_dir / "trustedFolders.json"
+    )
+    rules, unreadable = _jsonc_object(trusted_path)
+    broad = sorted(
+        folder
+        for folder, level in rules.items()
+        if level in _GEMINI_TRUSTED
+        and _broad(env, str(Path(folder).parent) if level == "TRUST_PARENT" else folder)
+    )
+    yield Check(
+        area="Gemini CLI",
+        setting="no trusted folder over home, Downloads or Desktop",
+        status=Status.UNREADABLE if unreadable else Status.RISKY if broad else Status.OK,
+        current=f"trusts {', '.join(broad)}" if broad else "no broad trusted folder",
+        blocks="project settings, MCP servers and .env files that load without asking, "
+        "in every folder under a trusted one",
+        breaks="you trust each project once",
+        fix=f"remove the broad folders from {trusted_path}",
+        where=str(trusted_path),
+    )
+
+
+def _copilot(env: Env, copilot_dir: Path) -> Iterator[Check]:
+    # trustedFolders lives in config.json, which the CLI manages itself.
+    path = copilot_dir / "config.json"
+    state, unreadable = _jsonc_object(path)
+    folders = state.get("trustedFolders")
+    listed = (
+        [f for f in cast(list[object], folders) if isinstance(f, str)]
+        if isinstance(folders, list)
+        else []
+    )
+    broad = [folder for folder in listed if _broad(env, folder)]
+    yield Check(
+        area="Copilot CLI",
+        setting="no trusted folder over home, Downloads or Desktop",
+        status=Status.UNREADABLE if unreadable else Status.RISKY if broad else Status.OK,
+        current=f"trusts {', '.join(broad)}" if broad else "no broad trusted folder",
+        blocks="project MCP servers and config that load without asking, in every folder "
+        "under a trusted one",
+        breaks="you trust each project once",
+        fix=f"remove the broad folders from trustedFolders in {path}",
+        where=str(path),
+    )
+    path = copilot_dir / "settings.json"
+    settings, unreadable = _jsonc_object(path)
+    mode = settings.get("defaultPermissionMode")
+    yield Check(
+        area="Copilot CLI",
+        setting='defaultPermissionMode is not "allow-all"',
+        status=Status.UNREADABLE
+        if unreadable
+        else Status.RISKY
+        if mode == "allow-all"
+        else Status.OK,
+        current=_shown(mode, None),
+        blocks="commands a project's files talk the agent into running, without a prompt",
+        breaks="the agent asks before running commands",
+        fix=f'remove "defaultPermissionMode": "allow-all" from {path}',
+        where=str(path),
     )
 
 
