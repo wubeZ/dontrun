@@ -585,12 +585,14 @@ main,
   }
 }
 
-/* What to do after a critical result. It sits at the bottom of the queue
-   and scrolls on its own. Its height leaves room for the verdict and about
-   two findings, so opening a section doesn't push the findings out of view. */
+/* What to do after a critical result. It sits right under the findings,
+   which scroll above it when there are many, and it scrolls on its own. Its
+   height leaves room for the verdict and about two findings, so opening a
+   section doesn't push the findings out of view. The -1px margin lays its
+   top line over the last finding's bottom line. */
 .next {
   flex: none;
-  margin-top: auto;
+  margin-top: -1px;
   max-height: calc(100% - 17rem);
   overflow-y: auto;
   padding: 1rem 1.35rem 1.1rem;
