@@ -13,13 +13,15 @@
 }
 
 :root {
-  --ground: #0a0a0c;
-  --panel: #111114;
-  --raise: #18181d;
-  --hover: #1d1d23;
-  --hair: #26262d;
-  --hair-strong: #34343d;
-  --hair-hover: #46464f;
+  --ground: #08080a;
+  --panel: #0e0e11;
+  /* Fills and lines are translucent white, so a border and the fill next to
+     it share one hue instead of meeting at a hard edge. */
+  --raise: rgb(255 255 255 / 0.045);
+  --hover: rgb(255 255 255 / 0.07);
+  --hair: rgb(255 255 255 / 0.08);
+  --hair-strong: rgb(255 255 255 / 0.13);
+  --hair-hover: rgb(255 255 255 / 0.22);
   --selection: #3a3a46;
   --white: #ffffff;
   --text: #ededf0;
@@ -209,8 +211,8 @@ main,
 }
 
 .button.primary {
-  background: var(--text);
-  border-color: var(--text);
+  background: #e6e6ea;
+  border-color: transparent;
   color: var(--ground);
 }
 
@@ -273,7 +275,6 @@ main,
   border-radius: 14px;
   background: var(--panel);
   overflow: hidden;
-  box-shadow: 0 30px 80px -30px rgb(0 0 0 / 0.8);
   transition: border-color 200ms var(--ease);
 }
 
