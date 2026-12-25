@@ -6,6 +6,10 @@ follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- A scan page that runs dontrun in the browser with Pyodide, for people who won't install a command line tool. Drop a zip or a folder on it to get the same findings as `dontrun path`, with each rule's explanation. A critical result also says what to do next, including when the project was already opened. Nothing from the project leaves the computer, and the page loads nothing from other sites. A workflow builds it from each release tag and publishes it on GitHub Pages.
+
 ### Changed
 
 - Content checks look for known campaign domains, addresses and strings only where a word starts, which finds the same matches much faster. A 12.6 MB zip of a repo with 25 branches and tags scans in 1.7 seconds instead of 9.5.

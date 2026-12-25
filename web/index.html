@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark">
+<title>dontrun: check a project before you open it</title>
+<meta name="description" content="Drop a take-home project zip or folder to find code that runs when you open, install or build it. The scan runs in your browser, runs nothing, and uploads nothing.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://wubez.github.io/dontrun/">
+<meta property="og:title" content="dontrun: check a project before you open it">
+<meta property="og:description" content="Drop a take-home project zip or folder to find code that runs when you open, install or build it. The scan runs in your browser and uploads nothing.">
+<meta property="og:image" content="https://wubez.github.io/dontrun/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="dontrun: Check the project before you open it. A scan result reading Don't open this project, with two git hooks found.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="fonts/HostGrotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/FragmentMono.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header class="nav">
+  <a class="brand" href="./" aria-label="dontrun home">
+    <svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M8 16 16 8"/></svg>
+    <span>dontrun</span>
+  </a>
+  <nav aria-label="Site">
+    <a href="#how">How it works</a>
+    <a href="#terminal">Command line</a>
+    <a href="https://github.com/wubeZ/dontrun">GitHub</a>
+  </nav>
+</header>
+
+<main>
+  <section class="hero">
+    <h1>Check the project before you open it.</h1>
+    <div class="hero-side">
+      <p>Got a take-home project from a recruiter? Drop the zip or the cloned folder here first. dontrun lists every file in it that would run code on its own. It runs none of them, and nothing leaves your browser.</p>
+      <div class="actions">
+        <button class="button primary" type="button" data-choose>Choose a zip</button>
+        <button class="button" type="button" data-choose-folder>Choose a folder</button>
+        <button class="button" type="button" data-sample>Scan the sample</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="app" id="app" data-state="loading" aria-label="Scanner">
+    <div class="titlebar">
+      <span class="app-title">Scanner <span class="version" id="version"></span></span>
+      <div class="lamps">
+        <span class="lamp" id="lamp-sealed">
+          <i aria-hidden="true"></i><b>Sealed</b>
+          <span>nothing in the project runs</span>
+        </span>
+        <span class="lamp" id="lamp-offline" aria-live="polite">
+          <i aria-hidden="true"></i><b>Offline</b>
+          <span id="net-text">counts requests once the scanner loads</span>
+        </span>
+      </div>
+    </div>
+
+    <div class="frame">
+      <aside class="side" aria-label="Scan">
+        <p class="side-label">Project</p>
+        <p class="zip-name" id="zip-name">None yet</p>
+        <div class="filters" id="filters" role="group" aria-label="Show">
+          <button type="button" data-filter="all" aria-pressed="true">All <span data-count="all">0</span></button>
+          <button type="button" data-filter="critical" aria-pressed="false"><svg class="sev is-critical" aria-hidden="true"><use href="#sev-critical"/></svg>Critical <span data-count="critical">0</span></button>
+          <button type="button" data-filter="warning" aria-pressed="false"><svg class="sev is-warning" aria-hidden="true"><use href="#sev-warning"/></svg>Warnings <span data-count="warning">0</span></button>
+        </div>
+        <p class="side-note" id="refs-note"></p>
+      </aside>
+
+      <div class="queue">
+        <div class="verdict">
+          <div aria-live="polite">
+            <h2 id="verdict-title">Getting the scanner ready</h2>
+            <p id="verdict-detail">The first visit downloads about 9 MB. Your browser keeps a copy after that.</p>
+          </div>
+          <button class="button small" type="button" id="again" hidden>Scan another</button>
+          <button class="button small" type="button" id="stop">Stop</button>
+        </div>
+        <ul class="rows" id="rows" aria-label="Findings"></ul>
+        <div class="note" id="note" hidden></div>
+        <section class="next" id="next" aria-labelledby="next-title" hidden>
+          <h3 id="next-title">What to do now</h3>
+          <details>
+            <summary>You haven't opened it yet</summary>
+            <ul>
+              <li>Don't open it in an editor, install it, build it or run git in it.</li>
+              <li>Delete it, along with the folder you unpacked it into.</li>
+              <li>Report the recruiter's profile or the job post to the site it came from, such as LinkedIn or Upwork, and stop replying.</li>
+            </ul>
+          </details>
+          <details>
+            <summary>You already opened, installed or ran it</summary>
+            <p>Act as if the computer is compromised. Projects like this usually install malware that steals saved passwords, browser sessions and crypto wallets.</p>
+            <ul>
+              <li>If it's a work computer, tell your IT or security team now.</li>
+              <li>Disconnect the computer from the internet.</li>
+              <li>From another device, change your passwords, starting with email, and sign out of other sessions.</li>
+              <li>Move any crypto to a new wallet created on another device.</li>
+              <li>Replace the SSH keys, API tokens and cloud keys that were on the computer.</li>
+              <li>Back up your documents, not programs, then reinstall the operating system.</li>
+            </ul>
+          </details>
+        </section>
+        <div class="drop" id="drop">
+          <svg class="drop-icon" viewBox="0 0 48 48" aria-hidden="true"><path d="M14 6h14l10 10v26H14z"/><path d="M28 6v10h10"/><path d="M26 24v12m-5-5 5 5 5-5"/></svg>
+          <p class="drop-title">Drop a zip or a folder anywhere on this page</p>
+          <p class="drop-detail">dontrun reads every file and every git branch inside it as data, in this tab.</p>
+        </div>
+      </div>
+
+      <div class="detail" id="detail">
+        <div class="detail-empty" id="detail-empty">
+          <h3>What dontrun looks for</h3>
+          <ul>
+            <li>Git hooks that run on checkout or commit</li>
+            <li>Editor and AI agent settings that run code when the folder opens</li>
+            <li>Install and build scripts in npm and Python projects</li>
+            <li>Payloads hidden in fonts, images and other files</li>
+            <li>Known npm malware and fake interview infrastructure</li>
+          </ul>
+        </div>
+        <div class="detail-body" id="detail-body" hidden></div>
+      </div>
+    </div>
+  </section>
+  <input type="file" id="file" accept=".zip,application/zip" class="visually-hidden" tabindex="-1">
+  <input type="file" id="folder" webkitdirectory class="visually-hidden" tabindex="-1">
+
+  <section class="explain" id="how">
+    <div class="block">
+    <h2>What the verdicts mean</h2>
+    <dl class="verdicts">
+      <div>
+        <dt><svg class="sev is-critical" aria-hidden="true"><use href="#sev-critical"/></svg>Don't open this project</dt>
+        <dd>At least one critical finding: code that runs without you choosing to run it, such as a git hook, a VS Code task that starts when the folder opens, an install script that downloads something, or a payload hidden in a font. Don't open, install, test or commit until you've read each one.</dd>
+      </div>
+      <div>
+        <dt><svg class="sev is-warning" aria-hidden="true"><use href="#sev-warning"/></svg>Read the warnings first</dt>
+        <dd>Code runs on a normal action, such as a build script on <code>npm install</code>. Honest projects often have a few. Read each one before you take the action it names.</dd>
+      </div>
+      <div>
+        <dt><svg class="sev is-clear" aria-hidden="true"><use href="#sev-clear"/></svg>No findings</dt>
+        <dd>Nothing runs when you open, install or build the project. dontrun doesn't check code that runs only when you start the app yourself, so open a project from a stranger in a container or a virtual machine anyway.</dd>
+      </div>
+    </dl>
+    </div>
+
+    <div class="block">
+    <h2>How the scan runs here</h2>
+    <p>This page runs the same open source Python package as the dontrun command line, through Pyodide, a build of Python for the browser. It reads the zip or folder as data and runs nothing in it. A folder is read one file at a time, never copied whole into memory. The page has no server to send it to, and its security policy blocks requests to other sites. The Offline lamp counts every request the page makes after the scanner loads.</p>
+    </div>
+
+    <div class="block">
+    <h2 id="terminal">Use it from a terminal</h2>
+    <p>The command line also scans repo links, every branch and tag included, and checks your editor and agent settings.</p>
+    <pre class="terminal"><code>uv tool install dontrun
+dontrun path/to/project.zip</code></pre>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <p>dontrun is open source under the Apache 2.0 license. Set in Host Grotesk and Fragment Mono under the SIL Open Font License.</p>
+</footer>
+
+<svg width="0" height="0" class="visually-hidden" aria-hidden="true">
+  <symbol id="sev-critical" viewBox="0 0 16 16"><rect x="2" y="2" width="12" height="12" rx="3" fill="currentColor"/><path class="sev-mark" d="M8 5v4.2M8 11.2v.1" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="sev-warning" viewBox="0 0 16 16"><path d="M8 2.4 14.2 13H1.8z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 6.6v2.8M8 11.2v.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="sev-clear" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m5.2 8.2 1.9 1.9 3.8-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+</body>
+</html>
