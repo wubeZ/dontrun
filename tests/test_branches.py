@@ -12,6 +12,8 @@ from dulwich.refs import Ref
 from dulwich.repo import Repo
 
 from dontrun.gitobjects import GitReadError, apply_delta
+from dontrun.scanner import scan_all
+from dontrun.tree import Limits, open_tree
 
 HOSTILE_TASK = json.dumps(
     {
@@ -225,3 +227,16 @@ def test_versions_of_one_finding_on_many_refs_are_merged(
 
     run([str(clean_repo)])
     assert "only on v0, v1, v2, v3, v4 and 2 more" in capsys.readouterr().out
+
+
+def test_scan_reports_each_ref_before_scanning_it(upwork_repo: Path) -> None:
+    calls: list[tuple[int, int]] = []
+
+    def on_ref(number: int, total: int) -> None:
+        calls.append((number, total))
+
+    with open_tree(upwork_repo) as tree:
+        result = scan_all(tree, Limits(), on_ref=on_ref)
+
+    assert result.refs_scanned == ["assessment", "main"]
+    assert calls == [(1, 2), (2, 2)]
