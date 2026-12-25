@@ -52,10 +52,11 @@ These hold for every change. Breaking one is a security bug (see [SECURITY.md](S
 
 ## Next
 
-- A GitHub Action that scans pull requests for newly added files that run on their own, such as a `postinstall` script, a folder-open task or an agent hook.
+- Build tools beyond npm and Python: Rust, Go, Make, Gradle, Maven, Composer, Ruby and MSBuild ([#33](https://github.com/wubeZ/dontrun/issues/33)).
+- A GitHub Action that scans pull requests for newly added files that run on their own, such as a `postinstall` script, a folder-open task or an agent hook ([#35](https://github.com/wubeZ/dontrun/issues/35)).
 - `dontrun watch`, which scans new zips and project folders in Downloads ([#8](https://github.com/wubeZ/dontrun/issues/8)).
 - `dontrun harden` checks for Cursor's agent.
-- The scan page takes a GitHub link and scans the repo's default branch.
+- The scan page takes a GitHub link and scans the repo's default branch ([#34](https://github.com/wubeZ/dontrun/issues/34)).
 - A "Scan with dontrun" action in the file manager ([#12](https://github.com/wubeZ/dontrun/issues/12)).
 
 Suggestions are welcome as issues. A missed detection with a defanged sample is the most useful kind.
