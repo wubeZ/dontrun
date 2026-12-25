@@ -55,6 +55,8 @@ Code scanning only shows files from the branch it checked out. A finding that's 
 
 Critical means code runs without you choosing to run it, or a file has no honest reason to look the way it does. Warning means code runs on a normal action, such as `npm install`, or that dontrun couldn't look.
 
+Expect warnings on ordinary projects. Many honest projects build with a `prepare` script, run a known tool such as `patch-package` from `postinstall`, or ship a `setup.py`. dontrun warns about each of these. A warning names what will run and when, so read it before you take that action. Only a critical finding means you shouldn't open the project. `dontrun explain RULE` says what a rule means, and `--min-severity critical` hides warnings.
+
 ### Check your own settings
 
 ```sh
