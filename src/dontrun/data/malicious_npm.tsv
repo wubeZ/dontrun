@@ -1,7 +1,7 @@
 # npm packages that the GitHub Advisory Database lists as malware.
 # Source: https://github.com/advisories?query=type%3Amalware+ecosystem%3Anpm
 # Data from the GitHub Advisory Database (https://github.com/advisories), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/). dontrun keeps only the package name, the affected versions, the advisory id and the publish date of each npm malware advisory, and merges advisories by package name.
-# Fetched on 2026-12-24: 113556 advisories, 111990 packages.
+# Fetched on 2026-12-25: 113559 advisories, 111993 packages.
 # Rebuilt by scripts/update_malicious_packages.py. Columns, separated by tabs:
 # package name; advisory ids without the GHSA- prefix, separated by commas;
 # the latest advisory's publish date; and the malicious versions, either *
@@ -3651,6 +3651,7 @@
 @gco-angular/apollo	8qjg-42gh-rphf	2022-06-20	*
 @gco-angular/communication-facade	gphq-86x6-hfg7	2022-06-20	*
 @gco-angular/rxjs-utils	2wj9-f76f-jvqp	2022-06-20	*
+@gcss/win32-x64	rj92-q3fg-83hh	2026-12-25	= 1.0.1
 @gdcorp-commerce/cx-api-connect	f5cc-frc9-fg98	2025-07-15	*
 @gdcorp-commerce/cx-event-tracker	m4mq-9c9w-95j2	2025-07-15	*
 @gdcorp-commerce/cx-orders	hwqc-6hcm-gh76	2025-07-15	*
@@ -6932,6 +6933,7 @@
 @testrelic/playwright-analytics	73rf-vqvh-pc36	2026-08-29	= 2.12.1-next.88|= 2.13.0
 @testsecuiitytestme/cache-helper	4g45-28rv-vq9q	2026-10-28	= 1.0.0|= 1.0.1|= 1.0.2|= 1.0.3|= 1.0.4|= 1.0.5|= 1.0.6|= 1.0.7
 @texashealth/fetlife-assets	4vp3-9mj4-4366	2022-06-20	*
+@tfnb666/taffy-ver	m72c-vwr4-86vf	2026-12-25	= 1.0.39
 @than-xs/libsignal-node	5gf4-hf7c-gxxp	2026-04-17	*
 @than1st/baileys	hcw6-3v33-4gw3	2026-04-17	= 2.0.5|= 2.0.6
 @thangved/callback-window	25vf-ff9j-37cq	2025-09-16	= 1.1.4|= 1.1.4-0|= 1.1.5|= 1.1.5-0
@@ -12184,6 +12186,7 @@
 @zeppeliorg/yt-sdl	hcjm-wqvp-j2jq	2026-11-16	*
 @zeronexcode/baileys	cghr-f3w3-qh2h,h49v-c54j-rfw2	2026-10-12	*
 @zervonex/baileys	j2m6-4cjj-vv5m	2026-11-23	*
+@zervonexdev/baileys	g3r2-r2wc-6cgx	2026-12-25	= 6.0.4
 @zervonexx/baileys	3mg2-mjmh-74cj,wmcf-jr6j-m26v	2026-12-21	*
 @zetagoaurum-socket/wasocket	44r7-5q26-rvwj,wqcq-qg5g-jm7r	2026-11-20	= 2.1.0|= 2.1.1|= 2.1.2|= 2.1.3|= 2.1.4|= 2.1.5|= 2.1.6|= 2.1.7|= 2.1.8|= 2.1.9|= 2.2.0|= 2.2.1|= 2.2.2|= 3.0.0|= 3.1.0|= 3.2.7
 @zettle-bo/account-settings	h3q5-7hwh-c982	2023-09-21	*
