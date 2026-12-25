@@ -43,19 +43,16 @@ bridge.then(
   (err) => postMessage({ type: "failed", message: String(err) }),
 );
 
-// A folder is mounted with WORKERFS, which reads each file from the
-// browser's File object only when dontrun asks for it, so a big folder
-// isn't copied into memory. The mount is read-only.
-function scanFolder(pyodide, scan, data, progress) {
-  const mount = `/scan/${data.id}`;
+// A zip or a folder is mounted with WORKERFS, which reads from the
+// browser's File objects only the bytes dontrun asks for, so neither is
+// copied into memory first. The mount is read-only. blobs is a list of
+// { name, data }, with a name relative to the mount.
+function withMount(pyodide, id, blobs, scan) {
+  const mount = `/scan/${id}`;
   pyodide.FS.mkdirTree(mount);
-  pyodide.FS.mount(
-    pyodide.FS.filesystems.WORKERFS,
-    { blobs: data.files.map(({ path, file }) => ({ name: path, data: file })) },
-    mount,
-  );
+  pyodide.FS.mount(pyodide.FS.filesystems.WORKERFS, { blobs }, mount);
   try {
-    return scan.scan_folder(mount, data.name, progress);
+    return scan(mount);
   } finally {
     pyodide.FS.unmount(mount);
     pyodide.FS.rmdir(mount);
@@ -68,9 +65,15 @@ onmessage = async ({ data }) => {
   const progress = (number, total) => postMessage({ type: "progress", id: data.id, number, total });
   try {
     let raw;
-    if (data.sample) raw = scan.sample();
-    else if (data.files) raw = scanFolder(pyodide, scan, data, progress);
-    else raw = scan.scan(data.bytes, data.name, progress);
+    if (data.sample) {
+      raw = scan.sample();
+    } else if (data.files) {
+      const blobs = data.files.map(({ path, file }) => ({ name: path, data: file }));
+      raw = withMount(pyodide, data.id, blobs, (mount) => scan.scan_folder(mount, data.name, progress));
+    } else {
+      const blobs = [{ name: "project.zip", data: data.file }];
+      raw = withMount(pyodide, data.id, blobs, (mount) => scan.scan(`${mount}/project.zip`, data.name, progress));
+    }
     postMessage({ type: "result", id: data.id, result: JSON.parse(raw) });
   } catch (err) {
     postMessage({ type: "error", id: data.id, message: String(err) });
