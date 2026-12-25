@@ -31,10 +31,20 @@ RUNNERS: dict[str, str] = {
     "__import__ of a computed name": "__import__('o' + 's').system('id')\n",
     "builtins.exec": "import builtins\nbuiltins.exec(open('id').read())\n",
     "exec": "exec(open('id').read())\n",
-    "socket.socket": "import socket\nsocket.socket().connect(('id', 80))\n",
-    "socket.create_connection": "import socket\nsocket.create_connection(('id', 80))\n",
-    "from socket import": "from socket import create_connection  # id\n"
-    "create_connection(('id', 80))\n",
+}
+
+SOCKET_HOSTILE: dict[str, str] = {
+    "import socket": "import socket\n",
+    "socket.socket": "import socket\nsocket.socket().connect(('203.0.113.1', 80))\n",
+    "socket.create_connection": (
+        "import socket\nsocket.create_connection(('203.0.113.1', 80))\n"
+    ),
+    "from socket import": (
+        "from socket import create_connection\ncreate_connection(('203.0.113.1', 80))\n"
+    ),
+    "import socket alias": "import socket as s\ns.socket()\n",
+    "getattr socket": 'import socket\ngetattr(socket, "socket")()\n',
+    "__import__ socket": '__import__("socket").create_connection(("203.0.113.1", 80))\n',
 }
 
 HARMLESS: dict[str, str] = {
@@ -93,3 +103,18 @@ def test_conftest_socket_attribute_is_not_critical(tmp_path: Path, scan_json: Sc
     _, report = scan_json(write_files(tmp_path, files))
 
     assert rules(report) == set()
+
+
+@pytest.mark.parametrize("case", SOCKET_HOSTILE)
+def test_setup_py_and_conftest_real_socket_use_is_critical(
+    case: str, tmp_path: Path, scan_json: Scan
+) -> None:
+    setup_root = write_files(tmp_path / "s", {"setup.py": SOCKET_HOSTILE[case] + TAIL})
+    _, setup_report = scan_json(setup_root)
+    assert rules(setup_report) == {(C, "setup-py", "setup.py")}
+
+    conftest_root = write_files(
+        tmp_path / "c", {"tests/conftest.py": SOCKET_HOSTILE[case], "README.md": "# demo\n"}
+    )
+    _, conftest_report = scan_json(conftest_root)
+    assert rules(conftest_report) == {(C, "conftest", "tests/conftest.py")}
