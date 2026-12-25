@@ -74,7 +74,7 @@ jobs:
             awk -v head="## [$version]" '
               index($0, head) == 1 { found = 1; next }
               found && /^## \[/ { exit }
-              found && !/^### / { print }
+              found { print }
             ' CHANGELOG.md | sed '/./,$!d'
           } > notes.md
           if [ "$(wc -l < notes.md)" -lt 3 ]; then
