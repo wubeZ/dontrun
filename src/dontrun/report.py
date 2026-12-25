@@ -81,7 +81,7 @@ def to_text(
         out.append("")
 
     counts = Counter(f.severity for f in findings)
-    if refs_scanned:
+    if refs_scanned and len(refs_scanned) > 1:
         out.append(f"Also scanned {len(refs_scanned)} branches and tags without checking them out.")
     if not findings:
         out.append(f"{safe(target)}: nothing found that runs on its own.")
