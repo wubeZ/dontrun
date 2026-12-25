@@ -10,6 +10,7 @@ import pytest
 from conftest import Scan, build_repo, commit_files, files_under, rules, write_files
 
 from dontrun.cli import run
+from dontrun.report import to_text
 from dontrun.rules import RULES, to_markdown
 
 ROOT = Path(__file__).parent.parent
@@ -111,8 +112,6 @@ def test_budget_exhausted_on_branches(tmp_path: Path, scan_json: Scan) -> None:
 
 
 def test_text_report_omits_branches_line_for_single_ref() -> None:
-    from dontrun.report import to_text
-
     single = to_text("https://example.com/repo", [], refs_scanned=["main"])
     assert "Also scanned" not in single
 
