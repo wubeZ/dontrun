@@ -3,9 +3,6 @@
 // Everything from the project (paths, messages, snippets, branch names) is
 // set with textContent, never as HTML.
 
-// dontrun's own default total size limit. A bigger zip would hit it anyway,
-// and reading it into the tab's memory could crash the tab first.
-const MAX_ZIP_BYTES = 500 * 1024 * 1024;
 // dontrun's own default file count limit. Listing a folder stops one past
 // it, so the scanner still reports that the folder was too big.
 const MAX_FOLDER_FILES = 100_000;
@@ -180,11 +177,12 @@ function run(job) {
   } else if (job.files) {
     worker.postMessage({ id: currentId, name: job.name, files: job.files });
   } else {
-    worker.postMessage({ id: currentId, name: job.name, bytes: job.bytes }, [job.bytes.buffer]);
+    // A File is a reference to the file on disk, so posting it copies nothing.
+    worker.postMessage({ id: currentId, name: job.name, file: job.file });
   }
 }
 
-async function scanFile(file) {
+function scanFile(file) {
   clearResult();
   $("zip-name").textContent = file.name;
   if (!/\.zip$/i.test(file.name) && file.type !== "application/zip") {
@@ -192,13 +190,8 @@ async function scanFile(file) {
     showNote([], "For a repo link, use the command line: uvx dontrun followed by the link.", true);
     return;
   }
-  if (file.size > MAX_ZIP_BYTES) {
-    setState("error", "That zip is too big for this page", `${file.name} is over 500 MB. The command line reads big zips without loading them into memory.`);
-    showNote([], "Install it with uv tool install dontrun, then run dontrun on the zip.", true);
-    return;
-  }
   lastPicker = chooseZip;
-  run({ name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) });
+  run({ name: file.name, file });
 }
 
 // files is a list of { path, file }, with paths relative to the folder.

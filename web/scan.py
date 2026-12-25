@@ -1,16 +1,15 @@
 """The scan page's bridge to dontrun, run inside Pyodide by worker.js.
 
-It scans a zip held in memory, or a folder the worker mounts read-only,
-with the same calls and limits as `dontrun path --json`, and adds the
+The worker mounts the zip or folder read-only, and this module scans it
+with the same calls and limits as `dontrun path --json`, then adds the
 explanation of each rule the page shows.
 """
 
-import io
 import json
 import zipfile
 from collections.abc import Callable
 from pathlib import Path
-from typing import Protocol
+from typing import IO
 
 from dontrun import __version__
 from dontrun.demo import build_zip
@@ -24,18 +23,15 @@ from dontrun.tree import DirTree, Limits, ZipTree
 Progress = Callable[[int, int], None]
 
 
-class JsBytes(Protocol):
-    """A JavaScript Uint8Array as Pyodide passes it to Python."""
+def scan(path: str, name: str, progress: Progress | None = None) -> str:
+    """Scan a zip the worker has mounted at `path`, labelled as `name`."""
+    return _scan_zip(Path(path), name, progress)
 
-    def to_bytes(self) -> bytes: ...
 
-
-def scan(data: bytes | JsBytes, name: str, progress: Progress | None = None) -> str:
-    # The worker passes a JavaScript Uint8Array, which Pyodide copies to bytes.
-    raw = data if isinstance(data, bytes) else data.to_bytes()
+def _scan_zip(source: Path | IO[bytes], name: str, progress: Progress | None) -> str:
     limits = Limits()
     try:
-        tree = ZipTree(io.BytesIO(raw), limits, label=name)
+        tree = ZipTree(source, limits, label=name)
     except zipfile.BadZipFile:
         return json.dumps({"error": "not-a-zip", "version": __version__})
     with tree:
@@ -64,7 +60,7 @@ def _report(name: str, result: ScanResult) -> str:
 
 def sample() -> str:
     """Scan dontrun's demo: a defanged copy of a real fake-interview repo."""
-    return scan(build_zip().getvalue(), "sample-take-home.zip")
+    return _scan_zip(build_zip(), "sample-take-home.zip", None)
 
 
 def version() -> str:

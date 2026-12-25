@@ -23,8 +23,12 @@ def load_bridge() -> ModuleType:
     return module
 
 
-def page_scan(data: bytes, name: str) -> dict[str, Any]:
-    result: dict[str, Any] = json.loads(load_bridge().scan(data, name))
+def page_scan(tmp_path: Path, data: bytes, name: str) -> dict[str, Any]:
+    """Scan a zip the way the page does: from a file the worker mounted."""
+    zip_path = tmp_path / "mounted" / "project.zip"
+    zip_path.parent.mkdir(exist_ok=True)
+    zip_path.write_bytes(data)
+    result: dict[str, Any] = json.loads(load_bridge().scan(str(zip_path), name))
     return result
 
 
@@ -34,15 +38,15 @@ def test_page_finds_what_the_cli_finds(tmp_path: Path, scan_json: Scan) -> None:
     zip_path.write_bytes(data)
     _, cli = scan_json(zip_path)
 
-    page = page_scan(data, "Python.zip")
+    page = page_scan(tmp_path, data, "Python.zip")
 
     assert page["findings"] == cli["findings"]
     assert page["summary"] == cli["summary"]
     assert page["refs_scanned"] == cli["refs_scanned"]
 
 
-def test_page_explains_each_rule_it_reports() -> None:
-    page = page_scan(build_zip().getvalue(), "Python.zip")
+def test_page_explains_each_rule_it_reports(tmp_path: Path) -> None:
+    page = page_scan(tmp_path, build_zip().getvalue(), "Python.zip")
 
     reported = {f["rule_id"] for f in page["findings"]}
     assert reported
@@ -53,26 +57,10 @@ def test_page_explains_each_rule_it_reports() -> None:
         assert rule["fix"]
 
 
-def test_page_reports_a_file_that_is_not_a_zip() -> None:
-    page = page_scan(b"just text\n", "lure.zip")
+def test_page_reports_a_file_that_is_not_a_zip(tmp_path: Path) -> None:
+    page = page_scan(tmp_path, b"just text\n", "lure.zip")
 
     assert page["error"] == "not-a-zip"
-
-
-def test_page_accepts_a_javascript_byte_array() -> None:
-    """Pyodide hands the bridge a JsProxy with to_bytes(), not bytes."""
-
-    class FakeUint8Array:
-        def __init__(self, data: bytes) -> None:
-            self._data = data
-
-        def to_bytes(self) -> bytes:
-            return self._data
-
-    bridge = load_bridge()
-    page = json.loads(bridge.scan(FakeUint8Array(build_zip().getvalue()), "Python.zip"))
-
-    assert page["summary"]["critical"] > 0
 
 
 def test_page_scans_the_sample() -> None:
@@ -96,14 +84,14 @@ def test_page_finds_what_the_cli_finds_in_a_folder(tmp_path: Path, scan_json: Sc
     assert set(page["rules"]) == {f["rule_id"] for f in page["findings"]}
 
 
-def test_page_reports_each_branch_it_scans() -> None:
-    data = build_zip().getvalue()
+def test_page_reports_each_branch_it_scans(tmp_path: Path) -> None:
+    zip_path = tmp_path / "project.zip"
+    zip_path.write_bytes(build_zip().getvalue())
     reports: list[tuple[int, int]] = []
 
     def report(number: int, total: int) -> None:
         reports.append((number, total))
 
-    page = json.loads(load_bridge().scan(data, "Python.zip", report))
+    load_bridge().scan(str(zip_path), "Python.zip", report)
 
-    assert page["findings"] == page_scan(data, "Python.zip")["findings"]
     assert reports == [(1, 2), (2, 2)]

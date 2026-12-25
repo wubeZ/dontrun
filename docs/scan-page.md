@@ -8,8 +8,7 @@ The [scan page](https://wubez.github.io/dontrun/) runs dontrun in the browser, f
 
 The page runs the dontrun package, built from the same release tag as the one on PyPI and unchanged, in [Pyodide](https://pyodide.org), a build of Python for the browser, inside a web worker. The first visit downloads about 9 MB, which the browser keeps.
 
-- A zip is read in the tab's memory, up to 500 MB.
-- A folder is mounted read-only, and each file is read only when dontrun asks for it. Its `.git` is scanned like the command line's, every branch and tag included.
+- A zip or a folder is mounted read-only, and the page reads only the bytes dontrun asks for, so a big project isn't copied into the tab's memory first. A folder's `.git` is scanned like the command line's, every branch and tag included.
 - Nothing from the project is uploaded. The page has no server to send it to, and its content security policy blocks requests to other sites.
 - The Offline lamp counts every request the page makes after the scanner loads, so you can see that it stays at 0.
 - While a scan runs, the page shows which branch or tag it has reached, and Stop ends it.
