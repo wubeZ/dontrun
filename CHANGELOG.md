@@ -6,6 +6,15 @@ follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-25
+
+### Changed
+
+- The scan page's upload buttons are easier to find. The choose buttons are taller and have icons, and the empty scanner is a dashed drop zone with both buttons in it. "Scan the sample" is a text link under the buttons.
+- The scan page has softer borders on a near-black background. Borders and fills are translucent, so they no longer meet at a hard edge.
+- After a critical result, "What to do now" sits right under the findings instead of at the bottom of the list.
+- The scan page's link preview image and the README screenshot match the new look.
+
 ## [0.7.1] - 2026-12-25
 
 ### Fixed
@@ -142,7 +151,8 @@ follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 - Not yet tested against a large set of real malicious repos. Detection is
   only as good as the rules in `docs/rules.md`.
 
-[Unreleased]: https://github.com/wubeZ/dontrun/compare/v0.7.1...HEAD
+[Unreleased]: https://github.com/wubeZ/dontrun/compare/v0.7.2...HEAD
+[0.7.2]: https://github.com/wubeZ/dontrun/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/wubeZ/dontrun/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/wubeZ/dontrun/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/wubeZ/dontrun/compare/v0.5.0...v0.6.0
