@@ -676,7 +676,7 @@ main,
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  padding: 2.5rem 1.5rem;
+  padding: 2rem 1.5rem;
   border: 1.5px dashed var(--hair-hover);
   border-radius: 12px;
   text-align: center;
@@ -691,17 +691,6 @@ main,
 .drop-zone .actions {
   justify-content: center;
   margin-top: 1rem;
-}
-
-.drop-icon {
-  width: 2.5rem;
-  height: 2.5rem;
-  fill: none;
-  stroke: var(--dim);
-  stroke-width: 1.6;
-  stroke-linejoin: round;
-  stroke-linecap: round;
-  margin-bottom: 0.5rem;
 }
 
 .drop-title {
@@ -960,10 +949,6 @@ main,
   /* Before a result there is nothing in the sidebar to show. */
   [data-state="idle"] .side,
   [data-state="loading"] .side {
-    display: none;
-  }
-
-  .drop-icon {
     display: none;
   }
 
