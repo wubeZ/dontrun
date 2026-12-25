@@ -12,8 +12,29 @@ new PerformanceObserver((list) => {
   if (count) postMessage({ type: "requests", count });
 }).observe({ type: "resource" });
 
+// The browser refuses to read a picked file that changed on disk after it
+// was picked. WORKERFS lets that error out as a JavaScript exception, which
+// Pyodide treats as fatal: the scan fails and every scan after it too. As an
+// EIO error, Python sees an OSError instead, which dontrun reports as a file
+// it couldn't read.
+const EIO = 29;
+
+function readErrorsAsEIO(FS) {
+  const ops = FS.filesystems.WORKERFS.stream_ops;
+  const read = ops.read;
+  ops.read = function (...args) {
+    try {
+      return read.apply(this, args);
+    } catch (err) {
+      if (err instanceof FS.ErrnoError) throw err;
+      throw new FS.ErrnoError(EIO);
+    }
+  };
+}
+
 async function start() {
   const pyodide = await loadPyodide({ indexURL: new URL("./pyodide/", import.meta.url).href });
+  readErrorsAsEIO(pyodide.FS);
   const manifest = await (await fetch("./wheels/manifest.json")).json();
   for (const name of manifest.wheels) {
     const bytes = new Uint8Array(await (await fetch(`./wheels/${name}`)).arrayBuffer());
