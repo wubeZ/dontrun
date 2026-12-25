@@ -13,13 +13,15 @@
 }
 
 :root {
-  --ground: #0a0a0c;
-  --panel: #111114;
-  --raise: #18181d;
-  --hover: #1d1d23;
-  --hair: #26262d;
-  --hair-strong: #34343d;
-  --hair-hover: #46464f;
+  --ground: #08080a;
+  --panel: #0e0e11;
+  /* Fills and lines are translucent white, so a border and the fill next to
+     it share one hue instead of meeting at a hard edge. */
+  --raise: rgb(255 255 255 / 0.045);
+  --hover: rgb(255 255 255 / 0.07);
+  --hair: rgb(255 255 255 / 0.08);
+  --hair-strong: rgb(255 255 255 / 0.13);
+  --hair-hover: rgb(255 255 255 / 0.22);
   --selection: #3a3a46;
   --white: #ffffff;
   --text: #ededf0;
@@ -209,13 +211,56 @@ main,
 }
 
 .button.primary {
-  background: var(--text);
-  border-color: var(--text);
+  background: #e6e6ea;
+  border-color: transparent;
   color: var(--ground);
 }
 
 .button.primary:hover {
   background: var(--white);
+}
+
+.button .icon {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin-right: 0.55rem;
+  flex: none;
+}
+
+.button.large {
+  height: 3.125rem;
+  padding: 0 1.35rem;
+  font-size: 1rem;
+}
+
+.button.raised {
+  background: var(--raise);
+}
+
+.button.raised:hover {
+  background: var(--hover);
+}
+
+.hero-side .sample-line {
+  margin-top: 1rem;
+  font-size: 0.9375rem;
+  color: var(--faint);
+}
+
+.link {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--hair-hover);
+  text-underline-offset: 0.25em;
+  cursor: pointer;
+}
+
+.link:hover {
+  text-decoration-color: var(--text);
 }
 
 .button.small {
@@ -230,7 +275,6 @@ main,
   border-radius: 14px;
   background: var(--panel);
   overflow: hidden;
-  box-shadow: 0 30px 80px -30px rgb(0 0 0 / 0.8);
   transition: border-color 200ms var(--ease);
 }
 
@@ -541,12 +585,14 @@ main,
   }
 }
 
-/* What to do after a critical result. It sits at the bottom of the queue
-   and scrolls on its own. Its height leaves room for the verdict and about
-   two findings, so opening a section doesn't push the findings out of view. */
+/* What to do after a critical result. It sits right under the findings,
+   which scroll above it when there are many, and it scrolls on its own. Its
+   height leaves room for the verdict and about two findings, so opening a
+   section doesn't push the findings out of view. The -1px margin lays its
+   top line over the last finding's bottom line. */
 .next {
   flex: none;
-  margin-top: auto;
+  margin-top: -1px;
   max-height: calc(100% - 17rem);
   overflow-y: auto;
   padding: 1rem 1.35rem 1.1rem;
@@ -623,24 +669,30 @@ main,
 }
 
 .drop {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: flex-start;
-  padding: 2.25rem 1.35rem;
-  gap: 0.5rem;
+  padding: 1.35rem;
 }
 
-.drop-icon {
-  width: 2.5rem;
-  height: 2.5rem;
-  fill: none;
-  stroke: var(--dim);
-  stroke-width: 1.6;
-  stroke-linejoin: round;
-  stroke-linecap: round;
-  margin-bottom: 0.75rem;
+.drop-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 2rem 1.5rem;
+  border: 1.5px dashed var(--hair-hover);
+  border-radius: 12px;
+  text-align: center;
+  transition: border-color 200ms var(--ease), background 200ms var(--ease);
+}
+
+.dragging .drop-zone {
+  border-color: var(--text);
+  background: var(--raise);
+}
+
+.drop-zone .actions {
+  justify-content: center;
+  margin-top: 1rem;
 }
 
 .drop-title {
@@ -651,7 +703,7 @@ main,
 
 .drop-detail {
   color: var(--dim);
-  max-width: 30rem;
+  max-width: 28rem;
 }
 
 .app:not([data-state="idle"]):not([data-state="loading"]) .drop {
@@ -902,10 +954,6 @@ main,
     display: none;
   }
 
-  .drop-icon {
-    display: none;
-  }
-
   /* The verdict gets the full width; the button drops under it. */
   .verdict {
     flex-direction: column;
@@ -936,7 +984,11 @@ main,
   }
 
   .drop {
-    padding: 2rem 1.35rem;
+    padding: 1rem;
+  }
+
+  .drop-zone {
+    padding: 1.75rem 1.25rem;
   }
 }
 

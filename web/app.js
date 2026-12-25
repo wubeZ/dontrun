@@ -537,6 +537,9 @@ $("filters").addEventListener("click", (e) => {
   renderRows(false);
 });
 
+// Phones can't drop files or pick folders, so the drop zone only offers a zip.
+if (!canPickFolders) $("drop-title").textContent = "Choose a zip to scan";
+
 for (const button of document.querySelectorAll("[data-choose]")) {
   button.addEventListener("click", () => input.click());
 }
