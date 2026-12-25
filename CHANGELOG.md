@@ -6,6 +6,17 @@ follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-25
+
+### Fixed
+
+- The scan page no longer stops working when a file in a picked folder changes on disk during the scan. The browser refuses to read such a file, and that used to crash the scanner until a reload. The page now lists each one as a file it couldn't read and asks to pick the folder again.
+
+### Changed
+
+- The scan page reads a zip in place, as it does a folder, instead of copying it into memory twice. A 188 MB zip leaves 233 MB of memory in use instead of 397 MB, and zips over 500 MB are no longer refused.
+- The scan page has a favicon.
+
 ## [0.7.0] - 2026-12-25
 
 ### Added
@@ -131,7 +142,8 @@ follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 - Not yet tested against a large set of real malicious repos. Detection is
   only as good as the rules in `docs/rules.md`.
 
-[Unreleased]: https://github.com/wubeZ/dontrun/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/wubeZ/dontrun/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/wubeZ/dontrun/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/wubeZ/dontrun/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/wubeZ/dontrun/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/wubeZ/dontrun/compare/v0.4.0...v0.5.0
