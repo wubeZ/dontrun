@@ -2,7 +2,7 @@
 
 Check a repo or zip for code that runs on its own before you open, install, test or commit it. dontrun only reads files. It never runs git or anything else from the project, and it reads zips without extracting them.
 
-[Rules](https://github.com/wubeZ/dontrun/blob/main/docs/rules.md) · [Roadmap](https://github.com/wubeZ/dontrun/blob/main/ROADMAP.md) · [Security policy](https://github.com/wubeZ/dontrun/blob/main/SECURITY.md) · [Changelog](https://github.com/wubeZ/dontrun/blob/main/CHANGELOG.md)
+[Scan in your browser](https://wubez.github.io/dontrun/) · [Rules](https://github.com/wubeZ/dontrun/blob/main/docs/rules.md) · [Roadmap](https://github.com/wubeZ/dontrun/blob/main/ROADMAP.md) · [Security policy](https://github.com/wubeZ/dontrun/blob/main/SECURITY.md) · [Changelog](https://github.com/wubeZ/dontrun/blob/main/CHANGELOG.md)
 
 ![dontrun demo finds two git hooks that pipe a download into bash](https://raw.githubusercontent.com/wubeZ/dontrun/main/docs/demo.gif)
 
@@ -21,6 +21,8 @@ dontrun path/to/assessment.zip
 ```
 
 `dontrun demo` builds the sample in memory and writes nothing to disk. Its hooks point at `203.0.113.1`, an address reserved for documentation that never routes.
+
+To check a zip or a folder without installing anything, drop it on the [scan page](https://wubez.github.io/dontrun/). It runs the same scanner in your browser and uploads nothing. The command line also scans repo links and checks your own settings.
 
 ## Usage
 
