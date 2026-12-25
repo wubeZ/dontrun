@@ -61,8 +61,24 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-        # --notes-from-tag needs a checkout, so read the tag message from the API.
+        # The notes are the version's CHANGELOG.md section at the tag, read
+        # from the API because this job has no checkout. An empty section
+        # stops the job before it creates the release.
         run: |
-          sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq .object.sha)
-          gh api "repos/$GITHUB_REPOSITORY/git/tags/$sha" --jq .message > notes.md
+          version="${TAG#v}"
+          gh api -H "Accept: application/vnd.github.raw" \
+            "repos/$GITHUB_REPOSITORY/contents/CHANGELOG.md?ref=$TAG" > CHANGELOG.md
+          {
+            echo "dontrun $version"
+            echo
+            awk -v head="## [$version]" '
+              index($0, head) == 1 { found = 1; next }
+              found && /^## \[/ { exit }
+              found && !/^### / { print }
+            ' CHANGELOG.md | sed '/./,$!d'
+          } > notes.md
+          if [ "$(wc -l < notes.md)" -lt 3 ]; then
+            echo "CHANGELOG.md has no section for $version" >&2
+            exit 1
+          fi
           gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "$TAG" --notes-file notes.md --verify-tag
