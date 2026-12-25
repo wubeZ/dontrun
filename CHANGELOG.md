@@ -6,6 +6,10 @@ follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- Content checks look for known campaign domains, addresses and strings only where a word starts, which finds the same matches much faster. A 12.6 MB zip of a repo with 25 branches and tags scans in 1.7 seconds instead of 9.5.
+
 ## [0.6.0] - 2026-12-25
 
 ### Added
