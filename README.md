@@ -1,8 +1,8 @@
 # dontrun
 
-Check a repo or zip for code that runs on its own before you open, install, test or commit it. dontrun only reads files. It never runs git or anything else from the project, and it reads zips without extracting them.
+dontrun checks a repo or zip for code that runs on its own before you open, install, test or commit it. It only reads files. It never runs git or anything else from the project, and it reads zips without extracting them. Use it from the command line, or drop a zip or a folder on the [scan page](https://wubez.github.io/dontrun/) and install nothing.
 
-[Scan in your browser](https://wubez.github.io/dontrun/) · [Rules](https://github.com/wubeZ/dontrun/blob/main/docs/rules.md) · [Roadmap](https://github.com/wubeZ/dontrun/blob/main/ROADMAP.md) · [Security policy](https://github.com/wubeZ/dontrun/blob/main/SECURITY.md) · [Changelog](https://github.com/wubeZ/dontrun/blob/main/CHANGELOG.md)
+[Scan in your browser](https://wubez.github.io/dontrun/) · [Documentation](#documentation) · [Rules](https://github.com/wubeZ/dontrun/blob/main/docs/rules.md) · [Roadmap](https://github.com/wubeZ/dontrun/blob/main/ROADMAP.md) · [Security policy](https://github.com/wubeZ/dontrun/blob/main/SECURITY.md) · [Changelog](https://github.com/wubeZ/dontrun/blob/main/CHANGELOG.md)
 
 ![dontrun demo finds two git hooks that pipe a download into bash](https://raw.githubusercontent.com/wubeZ/dontrun/main/docs/demo.gif)
 
@@ -11,6 +11,17 @@ Check a repo or zip for code that runs on its own before you open, install, test
 In December 2026 a job post on Upwork sent a zip of a "take-home assessment". The zip held a git repo with two hooks in `.git/hooks`. `post-checkout` and `pre-commit` both ran `curl ... | bash` against a server that served a payload for macOS, Linux or Windows. `Assessment.md` on `main` was empty, and the brief was on an `assessment` branch, so the first thing a candidate would do is `git checkout assessment`, which runs the hook.
 
 A cloned repo never brings hooks with it, but a zip does. Fake interviews like this one, often called Contagious Interview, also hide code in `postinstall` scripts, VS Code tasks that run when you open the folder, AI agent settings, and obfuscated config files. dontrun looks for all of them.
+
+## What it does
+
+- **Scans a folder or a zip.** Every file, and every branch and tag in its `.git`, read without checking anything out. Each finding is critical or a warning, and `dontrun explain` says what its rule means and how to fix it ([Scanning](https://github.com/wubeZ/dontrun/blob/main/docs/usage.md)).
+- **Scans a repo link.** `dontrun https://github.com/owner/repo` fetches every branch and tag into memory, so you can check a link before you clone it. It works with any host that serves git over HTTPS ([Repo links](https://github.com/wubeZ/dontrun/blob/main/docs/usage.md#repo-links)).
+- **Runs in the browser.** The [scan page](https://wubez.github.io/dontrun/) runs the same scanner on a zip or a folder, uploads nothing, and says what to do after a critical result ([The scan page](https://github.com/wubeZ/dontrun/blob/main/docs/scan-page.md)).
+- **Checks your own settings.** `dontrun harden` checks the git, editor, shell prompt, package manager, direnv and AI agent settings that block these attacks even when you forget to scan, and `--apply` makes the changes after a backup ([Check your own settings](https://github.com/wubeZ/dontrun/blob/main/docs/harden.md)).
+- **Scans before a coding agent starts.** `dontrun guard claude` starts Claude Code or Codex only when the folder has nothing critical, and `dontrun hook` blocks the first prompt in a folder that does ([Coding agents](https://github.com/wubeZ/dontrun/blob/main/docs/agents.md)).
+- **Fits into CI.** `--json` has a schema, `--sarif` feeds GitHub code scanning, and the exit code says whether anything critical turned up ([Scanning](https://github.com/wubeZ/dontrun/blob/main/docs/usage.md#github-code-scanning)).
+
+<img src="https://raw.githubusercontent.com/wubeZ/dontrun/main/docs/scan-page.png" alt="The scan page after scanning the sample: two critical git hooks, with what to do about the selected one" width="100%">
 
 ## Quickstart
 
@@ -22,80 +33,9 @@ dontrun path/to/assessment.zip
 
 `dontrun demo` builds the sample in memory and writes nothing to disk. Its hooks point at `203.0.113.1`, an address reserved for documentation that never routes.
 
-To check a zip or a folder without installing anything, drop it on the [scan page](https://wubez.github.io/dontrun/). It runs the same scanner in your browser and uploads nothing. The command line also scans repo links and checks your own settings.
+To check a zip or a folder without installing anything, drop it on the [scan page](https://wubez.github.io/dontrun/). "Scan the sample" there scans the same harmless copy.
 
-## Usage
-
-```sh
-dontrun path/to/folder
-dontrun https://github.com/owner/repo              # fetch into memory, then scan
-dontrun path/to/folder --json
-dontrun path/to/folder --sarif > dontrun.sarif # for GitHub code scanning
-dontrun path/to/folder --no-branches            # skip branches and tags
-dontrun path/to/folder --min-severity critical  # hide warnings
-dontrun path/to/folder --exclude 'docs/*'       # hide findings by path
-dontrun explain                                 # list every rule
-dontrun explain content-remote-eval             # what a rule means and how to fix it
-```
-
-A repo URL is fetched over HTTPS into memory: every branch and tag, up to 200, with nothing checked out or written to disk. That way you can check a link before you clone it. It works with any host that serves git over HTTPS, such as GitHub, GitLab, Bitbucket, Codeberg, Gitea and Forgejo. A link to a page of the repo, such as `.../tree/main` or `.../-/blob/main/package.json`, scans the whole repo. `--no-branches` fetches only the default branch. `--max-file-size` and `--max-total-size` apply to the fetch as they do to a zip. dontrun fetches only public repos over `https://`. It sends no credentials and reads no git config. For a private repo, download a zip and scan that.
-
-Exit codes are 0 for nothing found, 1 for warnings, 2 for at least one critical finding, and 3 when dontrun couldn't scan the target. The exit code counts only the findings left after `--min-severity` and `--exclude`.
-
-`--json` output has a `schema_version`, and [docs/schema.json](https://github.com/wubeZ/dontrun/blob/main/docs/schema.json) describes it.
-
-`--sarif` prints SARIF 2.1.0. To see findings as code scanning alerts on GitHub, upload it from a workflow with `security-events: write` permission:
-
-```yaml
-- run: uvx dontrun . --sarif > dontrun.sarif || true
-- uses: github/codeql-action/upload-sarif@v4
-  with:
-    sarif_file: dontrun.sarif
-```
-
-Code scanning only shows files from the branch it checked out. A finding that's only on other branches keeps its path, and its message names the branches.
-
-Critical means code runs without you choosing to run it, or a file has no honest reason to look the way it does. Warning means code runs on a normal action, such as `npm install`, or that dontrun couldn't look.
-
-Expect warnings on ordinary projects. Many honest projects build with a `prepare` script, run a known tool such as `patch-package` from `postinstall`, or ship a `setup.py`. dontrun warns about each of these. A warning names what will run and when, so read it before you take that action. Only a critical finding means you shouldn't open the project. `dontrun explain RULE` says what a rule means, and `--min-severity critical` hides warnings.
-
-### Check your own settings
-
-```sh
-dontrun harden
-dontrun harden --json
-dontrun harden --apply
-```
-
-`dontrun harden` checks the settings on your machine that block these attacks even when you forget to scan:
-
-- git: a global `core.hooksPath` and `safe.bareRepository`
-- VS Code, Cursor, Windsurf and VSCodium: automatic tasks and Workspace Trust
-- your shell prompt: whether it runs `git status` when you `cd` into a folder
-- npm and Yarn: install scripts
-- direnv and mise: trusted paths that cover your home, Downloads or Desktop folder
-- Claude Code and Codex: settings that start a project's MCP servers or run commands without asking, and whether `dontrun hook` is set up
-- Gemini CLI and Copilot CLI: folder trust turned off, trusted folders that cover your home, Downloads or Desktop folder, and Copilot's `allow-all` permission mode
-
-For each missing or risky setting it shows what the setting blocks, what it breaks, and the command or line that fixes it. It reads your own config files only, without running git, and changes nothing. It exits with 0 when every setting is in place and 1 when something is missing.
-
-`dontrun harden --apply` makes the changes it can, asking before each one, and `--yes` makes them all without asking. Before it changes a file, it copies it to a backup next to it, such as `~/.gitconfig.dontrun-20261225-120000.bak`. It keeps comments in the editors' `settings.json`, and refuses a Claude Code or Codex settings file with comments rather than drop them. It edits the git, editor, npm and Yarn settings, Claude Code's `enableAllProjectMcpServers`, and the `dontrun hook` setup. The rest, such as the shell prompt, trusted folders and permission modes, it lists for you to change by hand. Codex runs a new hook only after you trust it with `/hooks`.
-
-Two defaults are worth knowing about. Cursor 3.34 runs a project's folder-open tasks with no prompt unless you set `task.allowAutomaticTasks` to `"off"` and turn Workspace Trust on. And a shell prompt that shows git status, such as oh-my-zsh's default theme or bash's `__git_ps1` with `GIT_PS1_SHOWDIRTYSTATE`, runs the `core.fsmonitor` command from a folder's `.git/config` as soon as you `cd` into it. powerlevel10k doesn't, because it reads the repo without running git.
-
-### Scan before a coding agent starts
-
-A project can start code in Claude Code or Codex once you trust the folder, through its own hooks or MCP servers. `dontrun guard` scans the current folder first and starts the agent only when the scan finds nothing critical:
-
-```sh
-dontrun guard claude
-dontrun guard codex
-dontrun guard --anyway claude   # start it even after critical findings
-```
-
-It prints the report, then replaces itself with the command you gave. It looks the command up only in `PATH` folders outside the project, so a `claude` file inside the project never runs. It exits with 2 and starts nothing when the scan finds something critical.
-
-As a backup for agents you start without `guard`, `dontrun hook` runs before your first prompt in each folder. It blocks the prompt when the folder has critical findings and shows warnings without blocking. `dontrun hook --print-config` prints the block to add to `~/.claude/settings.json` or `~/.codex/hooks.json`. Codex asks you to trust a new hook with `/hooks` before it runs. The hook can't stop a project's own `SessionStart` hook, which runs before your first prompt, so `guard` is the stronger of the two. To use the agent in a blocked folder anyway, run `dontrun hook --allow FOLDER`. The hook remembers scanned and allowed folders in `~/.cache/dontrun/hook.json`, and `dontrun harden` checks that it is set up.
+Expect warnings on ordinary projects. Many honest projects build with a `prepare` script, run a known tool such as `patch-package` from `postinstall`, or ship a `setup.py`. A warning names what will run and when, so read it before you take that action. Only a critical finding means you shouldn't open the project. `dontrun explain RULE` says what a rule means, and `--min-severity critical` hides warnings.
 
 ## What it checks
 
@@ -113,23 +53,33 @@ Every rule, with why it matters and how to fix it, is in [docs/rules.md](https:/
 - Fake file types: fonts, images and other binary formats whose bytes don't match their extension, such as a `.woff2` that holds JavaScript.
 - Zips: `..` or absolute paths, symlinks that point outside the project, password-protected entries, and zip bombs.
 
-## What it promises
+## The security model
 
-dontrun never runs, extracts or writes anything from the project. It reads `.git` with its own object reader instead of the `git` binary, stops at size and compression limits, and escapes terminal control codes in its output. [SECURITY.md](https://github.com/wubeZ/dontrun/blob/main/SECURITY.md) lists what counts as a security bug.
+dontrun reads projects that may be built to attack whoever opens them. These are the rules it follows:
 
-A clean scan means dontrun found nothing it has a rule for. It doesn't catch a backdoor that only runs when you start the app yourself. Open untrusted projects in a throwaway VM or container anyway.
+- **It runs nothing from the project.** It never runs a script, a hook or a build step, and never starts a program the project ships.
+- **It never runs git.** A folder's `.git/config` can make git run a command on `git status` or `git log`, so dontrun reads `.git` with its own object reader instead of the `git` binary.
+- **It extracts and writes nothing.** Zips are read in place, and a repo link is fetched into memory. Symlinks are listed, never followed.
+- **It stops at limits.** By default 50 MB per file, 500 MB in total, 100,000 entries and a compression ratio of 100:1. Flags can raise each one.
+- **It escapes its output.** Terminal control codes from the project, such as in a file name or a snippet, are escaped before they're printed.
+- **The scan page uploads nothing.** It has no server to send a project to, and its content security policy blocks requests to other sites.
 
-## Development
+A clean scan means dontrun found nothing it has a rule for. It doesn't catch a backdoor that only runs when you start the app yourself. Open untrusted projects in a throwaway VM or container anyway. [SECURITY.md](https://github.com/wubeZ/dontrun/blob/main/SECURITY.md) lists what counts as a security bug and how to report one privately.
 
-```sh
-uv sync
-uv run pytest
-uv run ruff check . && uv run ruff format --check .
-uv run pyright
-uv run python -m dontrun.rules > docs/rules.md   # after changing a rule
-GITHUB_TOKEN=... uv run python scripts/update_malicious_packages.py  # refresh the npm malware list
-vhs docs/demo.tape                               # retake the recording
-```
+## Documentation
+
+| | |
+| --- | --- |
+| [Scanning](https://github.com/wubeZ/dontrun/blob/main/docs/usage.md) | Every flag, critical and warning, exit codes, repo links, JSON and SARIF |
+| [The scan page](https://github.com/wubeZ/dontrun/blob/main/docs/scan-page.md) | How the browser version runs, and what it can't do |
+| [Check your own settings](https://github.com/wubeZ/dontrun/blob/main/docs/harden.md) | `dontrun harden`: what it checks and what `--apply` changes |
+| [Coding agents](https://github.com/wubeZ/dontrun/blob/main/docs/agents.md) | `dontrun guard` and `dontrun hook` for Claude Code and Codex |
+| [Rules](https://github.com/wubeZ/dontrun/blob/main/docs/rules.md) | Every rule, why it matters and how to fix it |
+| [JSON schema](https://github.com/wubeZ/dontrun/blob/main/docs/schema.json) | The `--json` output format |
+
+## Contributing
+
+[CONTRIBUTING.md](https://github.com/wubeZ/dontrun/blob/main/CONTRIBUTING.md) says how to set up, run the checks, build the scan page and add a rule.
 
 ## Credit
 
