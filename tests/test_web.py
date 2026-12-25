@@ -95,3 +95,10 @@ def test_page_reports_each_branch_it_scans(tmp_path: Path) -> None:
     load_bridge().scan(str(zip_path), "Python.zip", report)
 
     assert reports == [(1, 2), (2, 2)]
+
+
+def test_page_reports_a_zip_the_browser_refused_to_read(tmp_path: Path) -> None:
+    """worker.js raises an OSError when the zip changed after it was picked."""
+    page = json.loads(load_bridge().scan(str(tmp_path / "gone.zip"), "lure.zip"))
+
+    assert page["error"] == "unreadable"

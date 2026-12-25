@@ -34,6 +34,10 @@ def _scan_zip(source: Path | IO[bytes], name: str, progress: Progress | None) ->
         tree = ZipTree(source, limits, label=name)
     except zipfile.BadZipFile:
         return json.dumps({"error": "not-a-zip", "version": __version__})
+    except OSError:
+        # The browser refused to read it, usually because the file changed
+        # on disk after it was picked.
+        return json.dumps({"error": "unreadable", "version": __version__})
     with tree:
         return _report(name, scan_all(tree, limits, on_ref=progress))
 

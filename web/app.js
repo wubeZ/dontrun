@@ -318,6 +318,11 @@ function scanSample() {
 
 function show(doc) {
   $("again").hidden = false;
+  if (doc.error === "unreadable") {
+    setState("error", "That zip couldn't be read", "Your browser refused to read it. That happens when the file changes after you pick it.");
+    showNote([], "Pick the zip again to scan it.", true);
+    return;
+  }
   if (doc.error === "not-a-zip") {
     setState("error", "That zip can't be read", "The file is damaged or isn't really a zip. Don't open it.");
     showNote([], "If you expected a project, ask the sender for a new copy, or scan another zip.", true);
@@ -352,6 +357,12 @@ function show(doc) {
       "No findings isn't proof that the project is safe. dontrun doesn't check code that runs only when you start the app, so open a project from a stranger in a container or a virtual machine.",
       false,
     );
+  }
+  // Errno 29 is EIO, which worker.js raises when the browser refuses to read
+  // a file, usually because it changed on disk after it was picked.
+  const changed = doc.findings.filter((f) => f.rule_id === "unreadable" && f.message.includes("[Errno 29]")).length;
+  if (changed) {
+    verdictDetail.textContent += ` ${plural(changed, "file", "files")} changed after you picked ${doc.target} and couldn't be read. Pick it again to scan them.`;
   }
   document.querySelector('[data-count="all"]').textContent = String(doc.findings.length);
   document.querySelector('[data-count="critical"]').textContent = String(critical);
