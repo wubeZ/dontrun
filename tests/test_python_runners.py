@@ -36,9 +36,7 @@ RUNNERS: dict[str, str] = {
 SOCKET_HOSTILE: dict[str, str] = {
     "import socket": "import socket\n",
     "socket.socket": "import socket\nsocket.socket().connect(('203.0.113.1', 80))\n",
-    "socket.create_connection": (
-        "import socket\nsocket.create_connection(('203.0.113.1', 80))\n"
-    ),
+    "socket.create_connection": ("import socket\nsocket.create_connection(('203.0.113.1', 80))\n"),
     "from socket import": (
         "from socket import create_connection\ncreate_connection(('203.0.113.1', 80))\n"
     ),
