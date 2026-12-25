@@ -12,7 +12,7 @@ from dontrun.finding import make_snippet
 SUSPICIOUS = re.compile(
     r"curl|wget|Invoke-WebRequest|\biwr\b|Invoke-Expression|\biex\b|https?://|base64|\beval\b|"
     r"\|\s*(ba|z|da)?sh\b|cmd(\.exe)?\b|powershell|python[0-9.]*\s+-c|\bnode\s+-e|"
-    r"\bexec\(|__import__|\bsocket\b|subprocess|os\.system|os\.popen|child_process|"
+    r"\bexec\(|__import__|(?<![\w.])socket\b|subprocess|os\.system|os\.popen|child_process|"
     r"urllib|requests\.(get|post)|fromCharCode|\\x[0-9a-f]{2}",
     re.IGNORECASE,
 )
@@ -27,7 +27,7 @@ PY_SUSPICIOUS = re.compile(
     r"import\s+subprocess\s+as\b|"
     r"\b(Popen|check_output|check_call|getoutput|getstatusoutput)\(|pty\.spawn|"
     r"(?<![\w.])(exec|eval|compile)\(|\b(__)?builtins(__)?\.(exec|eval|compile)\(|"
-    r"__import__|\bsocket\b|urlopen|urllib\.request|requests\.(get|post)|httpx\.|"
+    r"__import__|(?<![\w.])socket\b|urlopen|urllib\.request|requests\.(get|post)|httpx\.|"
     r"b64decode|marshal\.loads|zlib\.decompress|codecs\.decode|curl|wget"
 )
 

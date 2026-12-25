@@ -84,3 +84,14 @@ def test_husky_hooks_without_git_folder(tmp_path: Path, scan_json: Scan) -> None
 
     assert code == 2
     assert rules(report) == {("critical", "git-hook-committed", ".husky/pre-push")}
+
+
+def test_committed_hook_perl_socket_is_critical(tmp_path: Path, scan_json: Scan) -> None:
+    husky = tmp_path / ".husky"
+    husky.mkdir()
+    (husky / "pre-push").write_text("perl -e 'use Socket; socket(S, PF_INET, SOCK_STREAM, 0);'\n")
+
+    code, report = scan_json(tmp_path)
+
+    assert code == 2
+    assert rules(report) == {("critical", "git-hook-committed", ".husky/pre-push")}

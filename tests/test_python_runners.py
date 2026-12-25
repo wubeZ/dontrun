@@ -33,6 +33,18 @@ RUNNERS: dict[str, str] = {
     "exec": "exec(open('id').read())\n",
 }
 
+SOCKET_HOSTILE: dict[str, str] = {
+    "import socket": "import socket\n",
+    "socket.socket": "import socket\nsocket.socket().connect(('203.0.113.1', 80))\n",
+    "socket.create_connection": ("import socket\nsocket.create_connection(('203.0.113.1', 80))\n"),
+    "from socket import": (
+        "from socket import create_connection\ncreate_connection(('203.0.113.1', 80))\n"
+    ),
+    "import socket alias": "import socket as s\ns.socket()\n",
+    "getattr socket": 'import socket\ngetattr(socket, "socket")()\n',
+    "__import__ socket": '__import__("socket").create_connection(("203.0.113.1", 80))\n',
+}
+
 HARMLESS: dict[str, str] = {
     "import only": "from subprocess import run\n",
     "other names only": "from subprocess import PIPE\nrun_tests(PIPE)\n",
@@ -41,6 +53,9 @@ HARMLESS: dict[str, str] = {
     "runner name from another module": "from tasks import run\nrun()\n",
     "re.compile": "import re\n_version_re = re.compile(r'__version__\\s+=\\s+(.*)')\n",
     "a model's eval method": "model.eval()\n",
+    "socket attribute wrap_socket": (
+        "server.socket = context.wrap_socket(server.socket, server_side=True)\n"
+    ),
     "import_module of a project module": "from importlib import import_module\n"
     "version = import_module('mypkg.version')\n",
     "import_module of a plugin name": "from importlib import import_module\n"
@@ -74,3 +89,30 @@ def test_setup_py_without_runner_call(case: str, tmp_path: Path, scan_json: Scan
     _, report = scan_json(write_files(tmp_path, files))
 
     assert rules(report) == {(W, "setup-py", "setup.py")}
+
+
+def test_conftest_socket_attribute_is_not_critical(tmp_path: Path, scan_json: Scan) -> None:
+    files = {
+        "tests/conftest.py": (
+            "server.socket = context.wrap_socket(server.socket, server_side=True)\n"
+        ),
+        "README.md": "# demo\n",
+    }
+    _, report = scan_json(write_files(tmp_path, files))
+
+    assert rules(report) == set()
+
+
+@pytest.mark.parametrize("case", SOCKET_HOSTILE)
+def test_setup_py_and_conftest_real_socket_use_is_critical(
+    case: str, tmp_path: Path, scan_json: Scan
+) -> None:
+    setup_root = write_files(tmp_path / "s", {"setup.py": SOCKET_HOSTILE[case] + TAIL})
+    _, setup_report = scan_json(setup_root)
+    assert rules(setup_report) == {(C, "setup-py", "setup.py")}
+
+    conftest_root = write_files(
+        tmp_path / "c", {"tests/conftest.py": SOCKET_HOSTILE[case], "README.md": "# demo\n"}
+    )
+    _, conftest_report = scan_json(conftest_root)
+    assert rules(conftest_report) == {(C, "conftest", "tests/conftest.py")}
