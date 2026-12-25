@@ -6,9 +6,11 @@ follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-25
+
 ### Added
 
-- A scan page that runs dontrun in the browser with Pyodide, for people who won't install a command line tool. Drop a zip or a folder on it to get the same findings as `dontrun path`, with each rule's explanation. A critical result also says what to do next, including when the project was already opened. Nothing from the project leaves the computer, and the page loads nothing from other sites. A workflow builds it from each release tag and publishes it on GitHub Pages.
+- A scan page that runs dontrun in the browser with Pyodide, for people who won't install a command line tool. Drop a zip or a folder on it to get the same findings as `dontrun path`, with each rule's explanation. A critical result also says what to do next, including when the project was already opened. Nothing from the project leaves the computer, and the page loads nothing from other sites. A workflow builds it from each release tag and publishes it at https://wubez.github.io/dontrun/.
 
 ### Changed
 
@@ -129,7 +131,8 @@ follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 - Not yet tested against a large set of real malicious repos. Detection is
   only as good as the rules in `docs/rules.md`.
 
-[Unreleased]: https://github.com/wubeZ/dontrun/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/wubeZ/dontrun/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/wubeZ/dontrun/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/wubeZ/dontrun/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/wubeZ/dontrun/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/wubeZ/dontrun/compare/v0.3.1...v0.4.0

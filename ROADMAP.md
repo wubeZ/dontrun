@@ -46,12 +46,16 @@ These hold for every change. Breaking one is a security bug (see [SECURITY.md](S
 
 - `dontrun harden --apply`, which makes the missing changes after a backup, and checks for Gemini CLI and Copilot CLI.
 
+## Done in 0.7.0
+
+- A [scan page](https://wubez.github.io/dontrun/) that runs dontrun in the browser on a zip or a folder, with nothing uploaded ([#11](https://github.com/wubeZ/dontrun/issues/11)).
+
 ## Next
 
 - A GitHub Action that scans pull requests for newly added files that run on their own, such as a `postinstall` script, a folder-open task or an agent hook.
 - `dontrun watch`, which scans new zips and project folders in Downloads ([#8](https://github.com/wubeZ/dontrun/issues/8)).
 - `dontrun harden` checks for Cursor's agent.
-- A web page that scans a zip in the browser, with nothing uploaded ([#11](https://github.com/wubeZ/dontrun/issues/11)).
+- The scan page takes a GitHub link and scans the repo's default branch.
 - A "Scan with dontrun" action in the file manager ([#12](https://github.com/wubeZ/dontrun/issues/12)).
 
 Suggestions are welcome as issues. A missed detection with a defanged sample is the most useful kind.
