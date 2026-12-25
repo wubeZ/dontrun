@@ -12,7 +12,7 @@ This file is generated from `src/dontrun/rules.py`. Don't edit it by hand.
 
 A hook shipped in .git/hooks. Severity: critical.
 
-Git runs hooks on its own during normal commands such as checkout and commit. A clone never copies hooks, so a hook inside a zip or a copied folder was put there on purpose. This is how the Upwork sample attacked: a post-checkout hook that downloaded a script and piped it into bash.
+Git runs hooks on its own during normal commands such as checkout and commit. A clone never copies hooks, so a hook inside a zip or a copied folder was put there on purpose. A fake job interview repo sent through Upwork attacked this way: a post-checkout hook that downloaded a script and piped it into bash.
 
 What to do: Don't run git in the folder. Delete the file from .git/hooks, or delete .git and clone the project from its real source.
 
@@ -578,7 +578,7 @@ What to do: Open it as text. A real font or image starts with its format's signa
 
 A known malicious domain, address or payload host. Severity: critical.
 
-From published Contagious Interview reports, collected by contagious-interview-shield, plus the server from the Upwork sample.
+From published Contagious Interview reports, collected by contagious-interview-shield, plus the server from a fake job interview repo sent through Upwork.
 
 What to do: Don't run the project. Report it to the platform that sent it.
 

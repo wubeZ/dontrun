@@ -51,8 +51,8 @@ _RULES: tuple[Rule, ...] = (
         "A hook shipped in .git/hooks",
         "Git runs hooks on its own during normal commands such as checkout and commit. "
         "A clone never copies hooks, so a hook inside a zip or a copied folder was put there "
-        "on purpose. This is how the Upwork sample attacked: a post-checkout hook that "
-        "downloaded a script and piped it into bash.",
+        "on purpose. A fake job interview repo sent through Upwork attacked this way: a "
+        "post-checkout hook that downloaded a script and piped it into bash.",
         "Don't run git in the folder. Delete the file from .git/hooks, or delete .git and "
         "clone the project from its real source.",
     ),
@@ -586,7 +586,7 @@ _RULES: tuple[Rule, ...] = (
         "ioc-indicator", "Indicators", C,
         "A known malicious domain, address or payload host",
         "From published Contagious Interview reports, collected by contagious-interview-shield, "
-        "plus the server from the Upwork sample.",
+        "plus the server from a fake job interview repo sent through Upwork.",
         "Don't run the project. Report it to the platform that sent it.",
     ),
     Rule(
