@@ -1,5 +1,6 @@
 """Scan the files as given, then every branch and tag of each repo inside them."""
 
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 
 from dontrun.checks import scan
@@ -32,7 +33,17 @@ def _key(f: Finding) -> _Key:
     return (f.severity, f.rule_id, f.path, f.line, f.message, f.snippet)
 
 
-def scan_all(tree: FileTree, limits: Limits, branches: bool = True) -> ScanResult:
+def scan_all(
+    tree: FileTree,
+    limits: Limits,
+    branches: bool = True,
+    on_ref: Callable[[int, int], None] | None = None,
+) -> ScanResult:
+    """Scan the tree, then each branch and tag in it.
+
+    on_ref is called before each branch or tag with its number, from 1, and
+    how many the repo has, so a caller can show progress.
+    """
     findings = scan(tree)
     if not branches:
         return ScanResult(findings)
@@ -64,7 +75,9 @@ def scan_all(tree: FileTree, limits: Limits, branches: bool = True) -> ScanResul
         # Findings per commit tree, since many refs often share one.
         by_tree: dict[str, list[Finding]] = {}
         nested = work_tree(git_dir)
-        for name, sha in refs:
+        for number, (name, sha) in enumerate(refs, 1):
+            if on_ref is not None:
+                on_ref(number, len(refs))
             label = Ref(name, sha).short
             if len(repos) > 1:
                 label = f"{nested.rstrip('/') or '.'}: {label}"

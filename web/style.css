@@ -1,0 +1,950 @@
+@font-face {
+  font-family: "Host Grotesk";
+  src: url("fonts/HostGrotesk.woff2") format("woff2");
+  font-weight: 300 800;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Fragment Mono";
+  src: url("fonts/FragmentMono.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+
+:root {
+  --ground: #0a0a0c;
+  --panel: #111114;
+  --raise: #18181d;
+  --hover: #1d1d23;
+  --hair: #26262d;
+  --hair-strong: #34343d;
+  --hair-hover: #46464f;
+  --selection: #3a3a46;
+  --white: #ffffff;
+  --text: #ededf0;
+  --dim: #a3a3ad;
+  --faint: #85858f;
+  --critical: #f2555a;
+  --warning: #e9a23b;
+  --clear: #4cc38a;
+  --sans: "Host Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --mono: "Fragment Mono", ui-monospace, monospace;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  color-scheme: dark;
+  accent-color: var(--text);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--ground);
+  color: var(--text);
+  font-family: var(--sans);
+  -webkit-font-smoothing: antialiased;
+  scrollbar-color: var(--hair-strong) var(--ground);
+}
+
+body {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.55;
+}
+
+::selection {
+  background: var(--selection);
+  color: var(--white);
+}
+
+:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+a {
+  color: inherit;
+  text-decoration-color: var(--hair-strong);
+  text-underline-offset: 0.25em;
+}
+
+a:hover {
+  text-decoration-color: var(--text);
+}
+
+code,
+pre {
+  font-family: var(--mono);
+  font-size: 0.875em;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Page frame */
+
+.nav,
+main,
+.foot {
+  width: min(100% - 3rem, 80rem);
+  margin-inline: auto;
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 1.25rem;
+  font-size: 0.9375rem;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 1.125rem;
+  letter-spacing: -0.02em;
+}
+
+.mark {
+  width: 1.35rem;
+  height: 1.35rem;
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.nav nav {
+  display: flex;
+  gap: 1.75rem;
+  color: var(--dim);
+}
+
+.nav nav a {
+  text-decoration: none;
+}
+
+.nav nav a:hover {
+  color: var(--text);
+}
+
+/* Hero */
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: 3rem 4rem;
+  align-items: end;
+  padding-block: 5.5rem 3.5rem;
+}
+
+.hero h1 {
+  font-size: clamp(3rem, 7vw, 6rem);
+  line-height: 0.96;
+  letter-spacing: -0.04em;
+  font-weight: 600;
+  text-wrap: balance;
+}
+
+.hero-side p {
+  color: var(--dim);
+  font-size: 1.125rem;
+  line-height: 1.6;
+  max-width: 34rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+  margin-top: 1.5rem;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  height: 2.75rem;
+  padding: 0 1.1rem;
+  border: 1px solid var(--hair-strong);
+  border-radius: 0.5rem;
+  background: transparent;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 160ms var(--ease), border-color 160ms var(--ease);
+}
+
+.button:hover {
+  background: var(--raise);
+  border-color: var(--hair-hover);
+}
+
+.button.primary {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--ground);
+}
+
+.button.primary:hover {
+  background: var(--white);
+}
+
+.button.small {
+  height: 2.25rem;
+  font-size: 0.875rem;
+}
+
+/* The scanner frame */
+
+.app {
+  border: 1px solid var(--hair);
+  border-radius: 14px;
+  background: var(--panel);
+  overflow: hidden;
+  box-shadow: 0 30px 80px -30px rgb(0 0 0 / 0.8);
+  transition: border-color 200ms var(--ease);
+}
+
+.app.dragging {
+  border-color: var(--text);
+}
+
+.titlebar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  padding: 0.75rem 1.1rem;
+  border-bottom: 1px solid var(--hair);
+  font-size: 0.8125rem;
+}
+
+.app-title {
+  font-weight: 600;
+}
+
+.version {
+  color: var(--faint);
+  font-family: var(--mono);
+  font-weight: 400;
+  margin-left: 0.35rem;
+}
+
+.lamps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  color: var(--dim);
+}
+
+.lamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.lamp b {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.lamp i {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--faint);
+  transition: background 300ms var(--ease), box-shadow 300ms var(--ease);
+}
+
+.lamp[data-on="true"] i {
+  background: var(--clear);
+  box-shadow: 0 0 0 3px rgb(76 195 138 / 0.18);
+}
+
+.lamp[data-on="alert"] i {
+  background: var(--critical);
+  box-shadow: 0 0 0 3px rgb(242 85 90 / 0.2);
+}
+
+.frame {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr) minmax(0, 25rem);
+  min-height: 34rem;
+}
+
+/* On wide screens the frame keeps one height and its columns scroll on
+   their own, so the selected finding's detail stays beside the queue. */
+@media (min-width: 68.01rem) {
+  .frame {
+    height: min(40rem, calc(100vh - 6rem));
+  }
+
+  .side,
+  .rows,
+  .detail {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .queue {
+    min-height: 0;
+  }
+}
+
+/* Sidebar */
+
+.side {
+  border-right: 1px solid var(--hair);
+  padding: 1.25rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+}
+
+.side-label {
+  color: var(--faint);
+  font-size: 0.8125rem;
+}
+
+.zip-name {
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+  margin-bottom: 0.75rem;
+}
+
+.filters {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.filters button {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: 100%;
+  padding: 0.45rem 0.6rem;
+  border: 0;
+  border-radius: 0.4rem;
+  background: transparent;
+  color: var(--dim);
+  text-align: left;
+  cursor: pointer;
+}
+
+.filters button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.filters button[aria-pressed="true"] {
+  background: var(--raise);
+  color: var(--text);
+}
+
+.filters button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.filters span {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  color: var(--faint);
+}
+
+.side-note {
+  margin-top: 0.75rem;
+  color: var(--faint);
+  font-size: 0.8125rem;
+}
+
+.side .button {
+  margin-top: auto;
+  align-self: flex-start;
+}
+
+/* Severity marks */
+
+.sev {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+}
+
+.is-critical {
+  color: var(--critical);
+}
+
+.is-warning {
+  color: var(--warning);
+}
+
+.is-clear {
+  color: var(--clear);
+}
+
+/* Queue */
+
+.queue {
+  border-right: 1px solid var(--hair);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.verdict {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.25rem 1.35rem 1.1rem;
+  border-bottom: 1px solid var(--hair);
+}
+
+.verdict .button {
+  flex: none;
+}
+
+/* Stop shows only while a scan or a folder listing runs. */
+#stop {
+  display: none;
+}
+
+[data-state="scanning"] #stop {
+  display: inline-flex;
+}
+
+/* The dark mark inside the critical icon. */
+.sev-mark {
+  stroke: var(--ground);
+}
+
+.verdict h2 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+
+.verdict p {
+  margin-top: 0.35rem;
+  color: var(--dim);
+  font-size: 0.9375rem;
+  max-width: 44rem;
+}
+
+[data-state="critical"] .verdict h2 {
+  color: var(--critical);
+}
+
+[data-state="warning"] .verdict h2 {
+  color: var(--warning);
+}
+
+[data-state="clear"] .verdict h2 {
+  color: var(--clear);
+}
+
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.rows button {
+  display: grid;
+  grid-template-columns: 1rem minmax(0, 1fr);
+  gap: 0.15rem 0.8rem;
+  width: 100%;
+  padding: 0.85rem 1.35rem;
+  border: 0;
+  border-bottom: 1px solid var(--hair);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rows button:hover {
+  background: var(--hover);
+}
+
+.rows button[aria-current="true"] {
+  background: var(--raise);
+}
+
+.rows .sev {
+  margin-top: 0.2rem;
+}
+
+.row-message {
+  display: block;
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+/* The scanner's messages start lowercase, as the command line prints them. */
+.row-message::first-letter,
+.detail-body h3::first-letter {
+  text-transform: uppercase;
+}
+
+.row-where {
+  grid-column: 2;
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  color: var(--faint);
+  overflow-wrap: anywhere;
+}
+
+.rows.revealing li {
+  animation: row-in 420ms var(--ease) both;
+  animation-delay: calc(var(--i) * 28ms);
+}
+
+@keyframes row-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* What to do after a critical result. It sits at the bottom of the queue
+   and scrolls on its own. Its height leaves room for the verdict and about
+   two findings, so opening a section doesn't push the findings out of view. */
+.next {
+  flex: none;
+  margin-top: auto;
+  max-height: calc(100% - 17rem);
+  overflow-y: auto;
+  padding: 1rem 1.35rem 1.1rem;
+  border-top: 1px solid var(--hair);
+}
+
+.next h3 {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--faint);
+}
+
+.next details {
+  border-bottom: 1px solid var(--hair);
+}
+
+.next summary {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.7rem 0;
+  font-weight: 500;
+  cursor: pointer;
+  list-style: none;
+}
+
+.next summary::-webkit-details-marker {
+  display: none;
+}
+
+/* A chevron that turns when the section opens. */
+.next summary::before {
+  content: "";
+  flex: none;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-right: 1.5px solid var(--dim);
+  border-bottom: 1.5px solid var(--dim);
+  transform: rotate(-45deg);
+  transition: transform 160ms var(--ease);
+}
+
+.next details[open] summary::before {
+  transform: translateY(-0.15rem) rotate(45deg);
+}
+
+.next summary:hover {
+  color: var(--white);
+}
+
+.next details p,
+.next ul {
+  color: var(--dim);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  max-width: 40rem;
+}
+
+.next details p {
+  margin-bottom: 0.5rem;
+}
+
+.next ul {
+  margin: 0 0 0.9rem;
+  padding-left: 1.1rem;
+}
+
+.next li {
+  padding: 0.15rem 0;
+}
+
+.next li::marker {
+  color: var(--faint);
+}
+
+.drop {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: 2.25rem 1.35rem;
+  gap: 0.5rem;
+}
+
+.drop-icon {
+  width: 2.5rem;
+  height: 2.5rem;
+  fill: none;
+  stroke: var(--dim);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  margin-bottom: 0.75rem;
+}
+
+.drop-title {
+  font-size: 1.375rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.drop-detail {
+  color: var(--dim);
+  max-width: 30rem;
+}
+
+.app:not([data-state="idle"]):not([data-state="loading"]) .drop {
+  display: none;
+}
+
+[data-state="scanning"] .drop {
+  opacity: 0.5;
+}
+
+.note {
+  padding: 1.25rem 1.35rem;
+  color: var(--dim);
+}
+
+.note ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.note li {
+  display: flex;
+  gap: 0.6rem;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid var(--hair);
+}
+
+.note li .sev {
+  margin-top: 0.2rem;
+}
+
+.note p {
+  margin-top: 1rem;
+  max-width: 34rem;
+}
+
+.note .note-lead {
+  margin-top: 0;
+}
+
+.note .actions {
+  margin-top: 1rem;
+}
+
+/* 5: a fade at the bottom of a long queue says there is more. */
+.rows.more {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 3rem), transparent);
+}
+
+/* Detail */
+
+.detail {
+  padding: 1.25rem 1.35rem;
+  font-size: 0.9375rem;
+  min-width: 0;
+}
+
+.detail h3 {
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+}
+
+.detail-empty ul {
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--dim);
+}
+
+.detail-empty li {
+  padding: 0.55rem 0;
+  border-bottom: 1px solid var(--hair);
+}
+
+.detail-where {
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  color: var(--faint);
+  overflow-wrap: anywhere;
+  margin-top: 0.35rem;
+}
+
+.snippet {
+  margin: 1rem 0 0;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--hair);
+  border-radius: 0.5rem;
+  background: var(--ground);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.detail dl {
+  margin: 1.25rem 0 0;
+}
+
+.detail dt {
+  color: var(--faint);
+  font-size: 0.8125rem;
+  margin-top: 1rem;
+}
+
+.detail dd {
+  margin: 0.25rem 0 0;
+  color: var(--dim);
+  line-height: 1.6;
+}
+
+.detail dd code {
+  color: var(--text);
+}
+
+.detail .fix {
+  color: var(--text);
+}
+
+.detail .rule-id {
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+}
+
+/* Explanations: heading on the left, text on the right. */
+
+.explain {
+  padding-block: 7rem 2rem;
+}
+
+.block {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 1rem 4rem;
+  padding-block: 2.5rem;
+  border-top: 1px solid var(--hair);
+}
+
+.block h2 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
+}
+
+.block > :not(h2) {
+  grid-column: 2;
+  max-width: 44rem;
+}
+
+.block > p {
+  color: var(--dim);
+  font-size: 1.0625rem;
+  line-height: 1.65;
+}
+
+.verdicts {
+  margin: 0;
+}
+
+.verdicts div {
+  padding: 0 0 1.5rem;
+}
+
+.verdicts dt {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-weight: 600;
+  font-size: 1.0625rem;
+}
+
+.verdicts dd {
+  margin: 0.4rem 0 0 1.6rem;
+  color: var(--dim);
+  line-height: 1.65;
+}
+
+.terminal {
+  margin: 0;
+  padding: 1.1rem 1.25rem;
+  border: 1px solid var(--hair);
+  border-radius: 0.6rem;
+  background: var(--panel);
+  overflow-x: auto;
+  line-height: 1.7;
+}
+
+.foot {
+  padding-block: 4rem 3rem;
+  color: var(--faint);
+  font-size: 0.875rem;
+}
+
+/* Smaller screens: the frame stacks, sidebar first. */
+
+@media (max-width: 68rem) {
+  .frame {
+    grid-template-columns: 13rem minmax(0, 1fr);
+  }
+
+  .detail {
+    grid-column: 1 / -1;
+    border-top: 1px solid var(--hair);
+  }
+
+  .queue {
+    border-right: 0;
+  }
+}
+
+@media (max-width: 44rem) {
+  .block {
+    grid-template-columns: 1fr;
+  }
+
+  .block > :not(h2) {
+    grid-column: 1;
+  }
+
+  .nav nav a:not(:last-child) {
+    display: none;
+  }
+
+  .hero {
+    grid-template-columns: 1fr;
+    padding-block: 2rem 1.75rem;
+    gap: 1rem;
+  }
+
+  .hero h1 {
+    font-size: 2.6rem;
+  }
+
+  .hero-side p {
+    font-size: 1rem;
+  }
+
+  .actions {
+    margin-top: 1.1rem;
+  }
+
+  /* Before a result there is nothing in the sidebar to show. */
+  [data-state="idle"] .side,
+  [data-state="loading"] .side {
+    display: none;
+  }
+
+  .drop-icon {
+    display: none;
+  }
+
+  /* The verdict gets the full width; the button drops under it. */
+  .verdict {
+    flex-direction: column;
+    gap: 0.9rem;
+  }
+
+  .frame {
+    grid-template-columns: 1fr;
+    min-height: 0;
+  }
+
+  .side {
+    border-right: 0;
+    border-bottom: 1px solid var(--hair);
+  }
+
+  .filters {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .filters button {
+    width: auto;
+  }
+
+  .side .button {
+    margin-top: 0.5rem;
+  }
+
+  .drop {
+    padding: 2rem 1.35rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
