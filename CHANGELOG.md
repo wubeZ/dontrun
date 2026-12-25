@@ -13,6 +13,10 @@ follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 - `dontrun harden --apply` makes the changes it can, asking before each one, and `--yes` makes them all without asking. It edits the global git config, the editors' `settings.json`, `~/.npmrc`, the Yarn config, Claude Code's `enableAllProjectMcpServers` and the `dontrun hook` setup for Claude Code and Codex, and lists the rest to change by hand. It copies each file to a backup next to it before the first change, keeps comments in the editors' settings, refuses a hooks file with comments, and edits a symlinked file where it points.
 - `dontrun harden` checks Gemini CLI and Copilot CLI: folder trust turned off in Gemini CLI, trusted folders in either that cover the home, Downloads or Desktop folder, and Copilot CLI's `allow-all` permission mode.
 
+### Changed
+
+- The npm malware list is refreshed. The list fetched on 2026-12-25 has 111,993 package names from 113,559 advisories.
+
 ## [0.5.0] - 2026-12-25
 
 ### Added
