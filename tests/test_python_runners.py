@@ -31,6 +31,10 @@ RUNNERS: dict[str, str] = {
     "__import__ of a computed name": "__import__('o' + 's').system('id')\n",
     "builtins.exec": "import builtins\nbuiltins.exec(open('id').read())\n",
     "exec": "exec(open('id').read())\n",
+    "socket.socket": "import socket\nsocket.socket().connect(('id', 80))\n",
+    "socket.create_connection": "import socket\nsocket.create_connection(('id', 80))\n",
+    "from socket import": "from socket import create_connection  # id\n"
+    "create_connection(('id', 80))\n",
 }
 
 HARMLESS: dict[str, str] = {
@@ -41,6 +45,9 @@ HARMLESS: dict[str, str] = {
     "runner name from another module": "from tasks import run\nrun()\n",
     "re.compile": "import re\n_version_re = re.compile(r'__version__\\s+=\\s+(.*)')\n",
     "a model's eval method": "model.eval()\n",
+    "socket attribute wrap_socket": (
+        "server.socket = context.wrap_socket(server.socket, server_side=True)\n"
+    ),
     "import_module of a project module": "from importlib import import_module\n"
     "version = import_module('mypkg.version')\n",
     "import_module of a plugin name": "from importlib import import_module\n"
@@ -74,3 +81,15 @@ def test_setup_py_without_runner_call(case: str, tmp_path: Path, scan_json: Scan
     _, report = scan_json(write_files(tmp_path, files))
 
     assert rules(report) == {(W, "setup-py", "setup.py")}
+
+
+def test_conftest_socket_attribute_is_not_critical(tmp_path: Path, scan_json: Scan) -> None:
+    files = {
+        "tests/conftest.py": (
+            "server.socket = context.wrap_socket(server.socket, server_side=True)\n"
+        ),
+        "README.md": "# demo\n",
+    }
+    _, report = scan_json(write_files(tmp_path, files))
+
+    assert rules(report) == set()
