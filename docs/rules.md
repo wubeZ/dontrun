@@ -150,7 +150,7 @@ What to do: Open the folder in Restricted Mode, or delete .vscode/tasks.json fir
 
 A VS Code setting that points at a program the project ships. Severity: critical.
 
-Settings such as python.defaultInterpreterPath and terminal profiles make VS Code or an extension run that program when the folder opens.
+Settings such as python.defaultInterpreterPath and terminal profiles make VS Code or an extension run that program when the folder opens. rust-analyzer's overrideCommand settings take a whole command, which is also reported when it fetches, decodes or spawns something.
 
 What to do: Delete the setting or .vscode/settings.json before opening the folder.
 
@@ -431,6 +431,48 @@ A requirement installed from source. Severity: critical or warning.
 Installing from a repo, URL or path runs its build code.
 
 What to do: Check where it points.
+
+## Build tools
+
+### `rust-build-script`
+
+A Rust build script. Severity: critical or warning.
+
+cargo build, check and test compile and run build.rs. rust-analyzer runs `cargo check` when an editor opens the folder, so the script runs before you build anything. It's critical when the script spawns a shell or downloader, opens a network connection or decodes base64. Warnings are merged into one per project, since workspaces often have many build scripts.
+
+What to do: Read the build script before you open the folder in an editor with rust-analyzer or run cargo.
+
+### `rust-proc-macro`
+
+A Rust proc macro crate. Severity: critical or warning.
+
+A proc macro is Rust code that runs inside the compiler. rust-analyzer builds and loads it when an editor opens the folder. It's critical when the crate's lib.rs spawns a shell or downloader, opens a network connection or decodes base64. Warnings are merged into one per project.
+
+What to do: Read the macro crate before you open the folder in an editor with rust-analyzer or run cargo.
+
+### `cargo-config-program`
+
+A Cargo config that runs a program from the project. Severity: critical or warning.
+
+`.cargo/config.toml` can name a rustc wrapper, a rustc, a linker or a runner. Cargo runs the wrapper, rustc and linker for `cargo metadata`, `cargo check` and `cargo build`, and rust-analyzer runs those when an editor opens the folder. It's critical when one of those points at a file the project ships, or when any of them fetches, decodes or spawns something. A runner or rustdoc from the project is a warning, since it runs only on `cargo run`, `cargo test` or `cargo doc`. Tools on your PATH such as sccache or clang aren't reported.
+
+What to do: Read the program, or delete the `.cargo` folder, before you open the folder in an editor or run cargo.
+
+### `go-generate`
+
+A go:generate line that fetches, decodes or spawns something. Severity: critical.
+
+`go generate` runs each `//go:generate` line as a command. Ordinary generators such as stringer or mockgen aren't reported.
+
+What to do: Read the line and don't run `go generate` until you know what it does.
+
+### `makefile-shell`
+
+A Makefile variable that runs a suspicious shell command. Severity: critical.
+
+GNU make runs `$(shell ...)` and `!=` in variable assignments while it reads the Makefile, before any target. Even `make -n` and `make help` run them, and editor extensions run `make -n` to list targets. It's reported when the command fetches, decodes or spawns something. Recipe lines run only for their target and get the content checks instead.
+
+What to do: Remove the assignment, or don't run make in the folder until you know what it does.
 
 ## Shell and containers
 

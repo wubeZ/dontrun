@@ -31,6 +31,7 @@ _EXEC_SETTINGS = re.compile(
     r"python\.(defaultInterpreterPath|pythonPath|condaPath|poetryPath|pipenvPath)|"
     r"git\.path|typescript\.tsdk|js/ts\.tsdk|eslint\.nodePath|eslint\.runtime|"
     r"go\.(goroot|alternateTools\..+)|rust-analyzer\.server\.path|php\.validate\.executablePath|"
+    r"rust-analyzer\.(cargo\.buildScripts|check|checkOnSave)\.overrideCommand|"
     r"terminal\.integrated\.(shell|automationShell)\..+|terminal\.integrated\.profiles\..+\.path|"
     r"[\w.-]+\.(executablePath|serverPath|interpreterPath|commandPath)"
 )
@@ -199,8 +200,20 @@ def _vscode_settings(tree: FileTree, path: str) -> Iterator[Finding]:
     if path.endswith(".code-workspace"):
         settings = as_dict(settings.get("settings"))
     for key, value in _flatten(settings):
-        target = _shipped_target(tree, path, value) if _EXEC_SETTINGS.fullmatch(key) else None
-        if target is not None:
+        runs = _EXEC_SETTINGS.fullmatch(key) is not None
+        target = _shipped_target(tree, path, value) if runs else None
+        command = " ".join(as_str(v) or "" for v in as_list(value))
+        if runs and target is None and SUSPICIOUS.search(command):
+            yield Finding(
+                Severity.CRITICAL,
+                "vscode-exec-setting",
+                path,
+                f"{key} is a command that fetches, decodes or spawns something; an extension "
+                "runs it when the folder opens",
+                find_line(text, f'"{key.rsplit(".", 1)[-1]}"'),
+                make_snippet(f"{key}: {command}"),
+            )
+        elif target is not None:
             yield Finding(
                 Severity.CRITICAL,
                 "vscode-exec-setting",
@@ -231,6 +244,10 @@ def _shipped_target(tree: FileTree, settings_path: str, value: object) -> str | 
     create yourself) runs nothing until you make it, so it isn't reported.
     Targets under node_modules come from your own npm install.
     """
+    if items := as_list(value):
+        # A command given as an argument list, such as rust-analyzer's
+        # overrideCommand settings: the first item is the program.
+        value = items[0]
     if not isinstance(value, str):
         return None
     workspace = parent(settings_path)

@@ -4,6 +4,7 @@ from collections.abc import Callable, Iterable
 
 from dontrun.checks import (
     ai_agents,
+    build_tools,
     content,
     editors,
     git_config,
@@ -29,6 +30,7 @@ CHECKS: tuple[Check, ...] = (
     javascript.check,
     npm_packages.check,
     python.check,
+    build_tools.check,
     shell_env.check,
     content.check,
 )
