@@ -218,6 +218,49 @@ main,
   background: var(--white);
 }
 
+.button .icon {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin-right: 0.55rem;
+  flex: none;
+}
+
+.button.large {
+  height: 3.125rem;
+  padding: 0 1.35rem;
+  font-size: 1rem;
+}
+
+.button.raised {
+  background: var(--raise);
+}
+
+.button.raised:hover {
+  background: var(--hover);
+}
+
+.hero-side .sample-line {
+  margin-top: 1rem;
+  font-size: 0.9375rem;
+  color: var(--faint);
+}
+
+.link {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--hair-hover);
+  text-underline-offset: 0.25em;
+  cursor: pointer;
+}
+
+.link:hover {
+  text-decoration-color: var(--text);
+}
+
 .button.small {
   height: 2.25rem;
   font-size: 0.875rem;
@@ -623,13 +666,30 @@ main,
 }
 
 .drop {
-  flex: 1;
+  padding: 1.35rem;
+}
+
+.drop-zone {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  justify-content: flex-start;
-  padding: 2.25rem 1.35rem;
+  align-items: center;
+  justify-content: center;
   gap: 0.5rem;
+  padding: 2.5rem 1.5rem;
+  border: 1.5px dashed var(--hair-hover);
+  border-radius: 12px;
+  text-align: center;
+  transition: border-color 200ms var(--ease), background 200ms var(--ease);
+}
+
+.dragging .drop-zone {
+  border-color: var(--text);
+  background: var(--raise);
+}
+
+.drop-zone .actions {
+  justify-content: center;
+  margin-top: 1rem;
 }
 
 .drop-icon {
@@ -640,7 +700,7 @@ main,
   stroke-width: 1.6;
   stroke-linejoin: round;
   stroke-linecap: round;
-  margin-bottom: 0.75rem;
+  margin-bottom: 0.5rem;
 }
 
 .drop-title {
@@ -651,7 +711,7 @@ main,
 
 .drop-detail {
   color: var(--dim);
-  max-width: 30rem;
+  max-width: 28rem;
 }
 
 .app:not([data-state="idle"]):not([data-state="loading"]) .drop {
@@ -936,7 +996,11 @@ main,
   }
 
   .drop {
-    padding: 2rem 1.35rem;
+    padding: 1rem;
+  }
+
+  .drop-zone {
+    padding: 1.75rem 1.25rem;
   }
 }
 
