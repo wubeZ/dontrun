@@ -6,6 +6,8 @@ follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-25
+
 ### Added
 
 - `dontrun harden --apply` makes the changes it can, asking before each one, and `--yes` makes them all without asking. It edits the global git config, the editors' `settings.json`, `~/.npmrc`, the Yarn config, Claude Code's `enableAllProjectMcpServers` and the `dontrun hook` setup for Claude Code and Codex, and lists the rest to change by hand. It copies each file to a backup next to it before the first change, keeps comments in the editors' settings, refuses a hooks file with comments, and edits a symlinked file where it points.
@@ -115,7 +117,8 @@ follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 - Not yet tested against a large set of real malicious repos. Detection is
   only as good as the rules in `docs/rules.md`.
 
-[Unreleased]: https://github.com/wubeZ/dontrun/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/wubeZ/dontrun/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/wubeZ/dontrun/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/wubeZ/dontrun/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/wubeZ/dontrun/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/wubeZ/dontrun/compare/v0.3.0...v0.3.1
