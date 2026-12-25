@@ -154,11 +154,16 @@ _SHADY = re.compile(
 _IP_URL = re.compile(r"\b[a-z][\w+.-]*://(\d{1,3}(?:\.\d{1,3}){3})\b", re.IGNORECASE)
 _STAGING = re.compile(r"\b[a-z]+://[^\s'\"<>]+?/(\d{2,5})/\1[mlw]\b", re.IGNORECASE)
 
+# The boundaries sit outside the alternation, so the regex tries the
+# indicators only where a word starts. With a lookbehind on each indicator,
+# Python tried every one at every position, which was 13 times slower.
 _INDICATOR = re.compile(
-    "|".join(
-        rf"(?<![\w-]){re.escape(refang(v))}(?![\w-])"
+    r"(?<![\w-])(?:"
+    + "|".join(
+        re.escape(refang(v))
         for v in sorted([*DOMAINS, *ADDRESSES, *STRINGS], key=len, reverse=True)
-    ),
+    )
+    + r")(?![\w-])",
     re.IGNORECASE,
 )
 _INDICATOR_INFO = {refang(k).lower(): v for k, v in {**DOMAINS, **ADDRESSES, **STRINGS}.items()}

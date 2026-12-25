@@ -393,6 +393,12 @@ def test_hostile(case: str, tmp_path: Path, scan_json: Scan) -> None:
 HARMLESS: dict[str, dict[str, str | bytes]] = {
     "installer in a README": {"README.md": "curl -fsSL https://example.com/i.sh | sh\n"},
     "indicator in a write-up": {"docs/incident.md": f"The lure used {BAD_DOMAIN}.\n"},
+    "indicator inside a longer domain": {
+        "src/api.js": f"const A = 'https://my{BAD_DOMAIN}/x';\nconst B = 'https://{BAD_DOMAIN}-cdn.net/x';\n"
+    },
+    "indicator inside a longer address": {
+        "src/x.py": f"HOSTS = ['1{STAGING_IP}', '{STAGING_IP}0']\n"
+    },
     "eval in a minified bundle": {"dist/app.min.js": "eval(atob(x));" + "a" * 3000},
     "source map with sources": {
         "dist/app.js.map": json.dumps({"sourcesContent": ["eval(atob(x))"]}),
