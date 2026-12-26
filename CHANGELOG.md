@@ -22,6 +22,10 @@ follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 - A `.socket` attribute, such as `server.socket = context.wrap_socket(server.socket, ...)` in psf/requests, is no longer reported as socket use, so ordinary TLS test setup in `conftest.py` or `setup.py` no longer gives a critical finding. `import socket`, `getattr(socket, ...)` and other real socket use are still critical.
 - The text report no longer prints "Also scanned 1 branches and tags" when only one branch was scanned, such as with `--no-branches`.
 
+### Contributors
+
+- @DankOMaster fixed the `.socket` false positive (#47) and the "Also scanned 1 branches" line (#48).
+
 ## [0.7.2] - 2026-12-25
 
 ### Changed
