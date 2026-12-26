@@ -6,10 +6,21 @@ follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-26
+
 ### Added
 
 - Checks for build tools that run project code, some of them as soon as an editor opens the folder. rust-analyzer runs `cargo check` on open, which runs build scripts, loads proc macros and runs a `rustc-wrapper`, and GNU make runs `$(shell ...)` assignments while it reads the Makefile, even for `make -n`. New rules: `rust-build-script`, `rust-proc-macro`, `cargo-config-program`, `go-generate` and `makefile-shell`. A build script or proc macro is a warning, merged into one per project, and critical when it spawns a shell, opens a connection or decodes base64. The others report only programs the project ships or commands that fetch, decode or spawn something.
 - `vscode-exec-setting` covers rust-analyzer's `overrideCommand` settings, which take a whole command.
+
+### Changed
+
+- The scan page's "What dontrun looks for" list names Rust, Go and Make projects.
+
+### Fixed
+
+- A `.socket` attribute, such as `server.socket = context.wrap_socket(server.socket, ...)` in psf/requests, is no longer reported as socket use, so ordinary TLS test setup in `conftest.py` or `setup.py` no longer gives a critical finding. `import socket`, `getattr(socket, ...)` and other real socket use are still critical.
+- The text report no longer prints "Also scanned 1 branches and tags" when only one branch was scanned, such as with `--no-branches`.
 
 ## [0.7.2] - 2026-12-25
 
@@ -156,7 +167,8 @@ follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 - Not yet tested against a large set of real malicious repos. Detection is
   only as good as the rules in `docs/rules.md`.
 
-[Unreleased]: https://github.com/wubeZ/dontrun/compare/v0.7.2...HEAD
+[Unreleased]: https://github.com/wubeZ/dontrun/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/wubeZ/dontrun/compare/v0.7.2...v0.8.0
 [0.7.2]: https://github.com/wubeZ/dontrun/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/wubeZ/dontrun/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/wubeZ/dontrun/compare/v0.6.0...v0.7.0
