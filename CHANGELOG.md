@@ -6,6 +6,11 @@ follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Checks for build tools that run project code, some of them as soon as an editor opens the folder. rust-analyzer runs `cargo check` on open, which runs build scripts, loads proc macros and runs a `rustc-wrapper`, and GNU make runs `$(shell ...)` assignments while it reads the Makefile, even for `make -n`. New rules: `rust-build-script`, `rust-proc-macro`, `cargo-config-program`, `go-generate` and `makefile-shell`. A build script or proc macro is a warning, merged into one per project, and critical when it spawns a shell, opens a connection or decodes base64. The others report only programs the project ships or commands that fetch, decode or spawn something.
+- `vscode-exec-setting` covers rust-analyzer's `overrideCommand` settings, which take a whole command.
+
 ## [0.7.2] - 2026-12-25
 
 ### Changed

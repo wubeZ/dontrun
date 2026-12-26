@@ -171,7 +171,9 @@ _RULES: tuple[Rule, ...] = (
         "vscode-exec-setting", "Editors", C,
         "A VS Code setting that points at a program the project ships",
         "Settings such as python.defaultInterpreterPath and terminal profiles make VS Code or an "
-        "extension run that program when the folder opens.",
+        "extension run that program when the folder opens. rust-analyzer's overrideCommand "
+        "settings take a whole command, which is also reported when it fetches, decodes or "
+        "spawns something.",
         "Delete the setting or .vscode/settings.json before opening the folder.",
     ),
     Rule(
@@ -429,6 +431,58 @@ _RULES: tuple[Rule, ...] = (
         "A requirement installed from source",
         "Installing from a repo, URL or path runs its build code.",
         "Check where it points.",
+    ),
+    # ---- build tools
+    Rule(
+        "rust-build-script", "Build tools", CW,
+        "A Rust build script",
+        "cargo build, check and test compile and run build.rs. rust-analyzer runs `cargo check` "
+        "when an editor opens the folder, so the script runs before you build anything. It's "
+        "critical when the script spawns a shell or downloader, opens a network connection or "
+        "decodes base64. Warnings are merged into one per project, since workspaces often have "
+        "many build scripts.",
+        "Read the build script before you open the folder in an editor with rust-analyzer or "
+        "run cargo.",
+    ),
+    Rule(
+        "rust-proc-macro", "Build tools", CW,
+        "A Rust proc macro crate",
+        "A proc macro is Rust code that runs inside the compiler. rust-analyzer builds and loads "
+        "it when an editor opens the folder. It's critical when the crate's lib.rs spawns a "
+        "shell or downloader, opens a network connection or decodes base64. Warnings are "
+        "merged into one per project.",
+        "Read the macro crate before you open the folder in an editor with rust-analyzer or run "
+        "cargo.",
+    ),
+    Rule(
+        "cargo-config-program", "Build tools", CW,
+        "A Cargo config that runs a program from the project",
+        "`.cargo/config.toml` can name a rustc wrapper, a rustc, a linker or a runner. Cargo "
+        "runs the wrapper, rustc and linker for `cargo metadata`, `cargo check` and "
+        "`cargo build`, and rust-analyzer runs those when an editor opens the folder. It's "
+        "critical when one of those points at a file the project ships, or when any of them "
+        "fetches, decodes or spawns something. A runner or rustdoc from the project is a "
+        "warning, since it runs only on `cargo run`, `cargo test` or `cargo doc`. Tools on your "
+        "PATH such as sccache or clang aren't reported.",
+        "Read the program, or delete the `.cargo` folder, before you open the folder in an "
+        "editor or run cargo.",
+    ),
+    Rule(
+        "go-generate", "Build tools", C,
+        "A go:generate line that fetches, decodes or spawns something",
+        "`go generate` runs each `//go:generate` line as a command. Ordinary generators such as "
+        "stringer or mockgen aren't reported.",
+        "Read the line and don't run `go generate` until you know what it does.",
+    ),
+    Rule(
+        "makefile-shell", "Build tools", C,
+        "A Makefile variable that runs a suspicious shell command",
+        "GNU make runs `$(shell ...)` and `!=` in variable assignments while it reads the "
+        "Makefile, before any target. Even `make -n` and `make help` run them, and editor "
+        "extensions run `make -n` to list targets. It's reported when the command fetches, "
+        "decodes or spawns something. Recipe lines run only for their target and get the "
+        "content checks instead.",
+        "Remove the assignment, or don't run make in the folder until you know what it does.",
     ),
     # ---- shell and containers
     Rule(
