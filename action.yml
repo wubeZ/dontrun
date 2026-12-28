@@ -141,7 +141,7 @@ runs:
         FAIL_ON: ${{ inputs.fail-on }}
         WARNINGS: ${{ steps.scan.outputs.new-warnings }}
       run: |
-        echo "dontrun: the pull request adds $CRITICAL critical findings and $WARNINGS warnings"
+        echo "dontrun: new critical findings: $CRITICAL, new warnings: $WARNINGS"
         case "$FAIL_ON" in
           critical) [ "$CODE" -lt 2 ] ;;
           warning) [ "$CODE" -lt 1 ] ;;
