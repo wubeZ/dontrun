@@ -6,6 +6,14 @@ follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Checks for Gradle and MSBuild, which IDEs run when they open a project. IntelliJ and Android Studio run Gradle scripts on sync, and Visual Studio and Rider run MSBuild targets in design-time builds. New rules: `gradle-script` for a script, or code in `buildSrc`, that decodes text into a shell or runs what it downloads, the shape of a payload seen in fake take-homes; `gradle-remote-script` for `apply from:` a URL; `gradle-wrapper-url` for a wrapper that downloads Gradle from an unusual host or runs a zip the project ships; `msbuild-command` for `<Exec>` commands and build events that decode into a shell or use a download-and-run loader; and `msbuild-inline-task` for inline C# tasks that download or decode code and run it. Builds that download a tool or decode a signing key into a file aren't reported.
+
+### Changed
+
+- The scan page's list of checks names Gradle and .NET projects.
+
 ### Fixed
 
 - A download piped into a shell in a man page, such as Express's `docs/guide.1`, or in a file that isn't code under a folder such as `docs` or `man`, is a warning instead of critical. Nothing runs those files on their own. Scripts and build files in a docs folder are still critical.

@@ -484,6 +484,54 @@ _RULES: tuple[Rule, ...] = (
         "content checks instead.",
         "Remove the assignment, or don't run make in the folder until you know what it does.",
     ),
+    Rule(
+        "gradle-script", "Build tools", C,
+        "A Gradle script that decodes text into a shell or runs what it downloads",
+        "Gradle runs build.gradle, settings.gradle and the code in buildSrc while it configures "
+        "the project. IntelliJ and Android Studio do that when they sync a project, which they "
+        "do as soon as you open and trust it. Fake take-homes hide a command such as "
+        "`echo ... | base64 --decode | sh` in a `tasks.all` block, so it runs on that sync. "
+        "Builds that download a tool or decode a signing key into a file aren't reported.",
+        "Don't open the project in an IDE or run gradle. Read the script, and remove the line.",
+    ),
+    Rule(
+        "gradle-remote-script", "Build tools", CW,
+        "A Gradle script applied from a URL",
+        "`apply from: 'https://...'` makes Gradle download a script and run it while it "
+        "configures the project, so an IDE sync runs whatever the server sends that day. "
+        "Critical when the URL is plain HTTP or a raw public IP address.",
+        "Download the script and read it, or replace it with a copy in the project.",
+    ),
+    Rule(
+        "gradle-wrapper-url", "Build tools", CW,
+        "A Gradle wrapper that downloads Gradle from somewhere unusual",
+        "`gradle/wrapper/gradle-wrapper.properties` names the Gradle distribution that "
+        "`./gradlew` and IDEs download and run to build the project. A warning when it comes "
+        "from a host other than Gradle's own or a common mirror. Critical when it's plain HTTP, "
+        "a raw public IP address, or a zip the project ships, since that zip can be any code.",
+        "Set `distributionUrl` to a release from services.gradle.org before you open the "
+        "project in an IDE or run gradlew.",
+    ),
+    Rule(
+        "msbuild-command", "Build tools", C,
+        "An MSBuild command that decodes text into a shell or downloads and runs something",
+        "MSBuild runs `<Exec>` commands and pre- and post-build events when the project "
+        "builds, and Visual Studio and Rider run project targets in design-time builds when "
+        "they load it. It's reported for a decode piped into a shell, a reverse shell, "
+        "PowerShell download-and-run or encoded commands, mshta, certutil, bitsadmin or "
+        "regsvr32 loaders, and URLs with a raw public IP address. Commands that download a "
+        "tool into a file aren't reported.",
+        "Don't open the solution or build it. Read the project file and remove the command.",
+    ),
+    Rule(
+        "msbuild-inline-task", "Build tools", C,
+        "An inline MSBuild task that downloads or decodes code and runs it",
+        "`<UsingTask TaskFactory=\"RoslynCodeTaskFactory\">` holds C# that MSBuild compiles "
+        "and runs as a task. It's reported when that code downloads or decodes something and "
+        "also starts a process or loads an assembly. Inline tasks that edit files or start a "
+        "known tool aren't.",
+        "Don't build the project. Read the task's code before you open the solution.",
+    ),
     # ---- shell and containers
     Rule(
         "direnv-envrc", "Shell and containers", CW,

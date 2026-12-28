@@ -1,13 +1,23 @@
 """Build tools that run project code: Rust build scripts and proc macros, Cargo
-config programs, go:generate lines and Makefile `$(shell ...)`.
+config programs, go:generate lines, Makefile `$(shell ...)`, Gradle scripts and
+its wrapper, and MSBuild commands and inline tasks.
 
 rust-analyzer runs `cargo metadata` and `cargo check` when an editor opens a
 Rust folder. That builds and runs build scripts, loads proc macros and runs a
 `rustc-wrapper`. GNU make expands `$(shell ...)` in variable assignments while
 it reads the Makefile, before any target, so even `make -n` or `make help`
-runs it, and editor extensions run `make -n` to list targets.
+runs it, and editor extensions run `make -n` to list targets. IntelliJ and
+Android Studio run a Gradle project's scripts when they sync it on open, with
+the Gradle the wrapper downloads. Visual Studio and Rider run MSBuild targets in
+design-time builds when they load a project.
+
+Gradle and MSBuild files often download a tool or decode a signing key into a
+file, so only decoded text piped into a shell and similar loader shapes count.
 """
 
+import bisect
+import html
+import ipaddress
 import re
 import tomllib
 from collections.abc import Iterator
@@ -66,6 +76,12 @@ def check(tree: FileTree) -> Iterator[Finding]:
             findings = _go_generate(tree, path)
         elif name in ("Makefile", "makefile", "GNUmakefile") or name.endswith(".mk"):
             findings = _makefile(tree, path)
+        elif name.endswith((".gradle", ".gradle.kts")) or _in_gradle_build_logic(path):
+            findings = _gradle_script(tree, path)
+        elif name == "gradle-wrapper.properties":
+            findings = _gradle_wrapper(tree, path)
+        elif name.lower().endswith(_MSBUILD_EXT):
+            findings = _msbuild(tree, path)
         else:
             continue
         for finding in findings:
@@ -305,3 +321,233 @@ def _logical_lines(text: str) -> Iterator[tuple[int, str]]:
         parts = []
     if parts:
         yield start, " ".join(parts)
+
+
+# ---- Gradle and MSBuild
+
+# Decoded text piped into a shell, a reverse shell, and Windows loaders. A
+# build that decodes a keystore into a file or downloads a tool doesn't match.
+_DECODE = re.compile(
+    r"\bbase64\s+(-d|-D|--decode)\b|\bxxd\b[^|;]{0,200}\s-[a-z]*r|"
+    r"\bopenssl\s+(enc|base64)\b[^|;]{0,200}\s-d\b|\bbase32\s+(-d|--decode)\b",
+    re.IGNORECASE,
+)
+_PIPE_SHELL = re.compile(r"\|\s*(ba|z|da)?sh\b")
+_LOADER = re.compile(
+    r"/dev/(tcp|udp)/|\bnc(at)?\s+(-\w*\s+)*-e\b|\bInvoke-Expression\b|\biex\s*[(\s]|"
+    r"DownloadString\s*\(|FromBase64String\s*\(|"
+    r"\b(powershell|pwsh)(\.exe)?\b[^|;]{0,200}\s-(e|ec|enc|encodedcommand)\s+[A-Za-z0-9+/=]{16,}|"
+    r"\bmshta(\.exe)?\s|\bcertutil(\.exe)?\b[^|;]{0,200}-(urlcache|decode)\b|"
+    r"\bbitsadmin(\.exe)?\b[^|;]{0,200}/transfer\b|\bregsvr32(\.exe)?\b[^|;]{0,200}/i:\s*https?:",
+    re.IGNORECASE,
+)
+_PUBLIC_IP_URL = re.compile(r"\b[a-z][\w+.-]*://(\d{1,3}(?:\.\d{1,3}){3})\b", re.IGNORECASE)
+
+
+def _loader_shape(line: str) -> bool:
+    """True when a command decodes text into a shell, opens a reverse shell or
+    uses a download-and-run loader, or fetches from a public IP address."""
+    if _DECODE.search(line) and _PIPE_SHELL.search(line):
+        return True
+    if _LOADER.search(line):
+        return True
+    for m in _PUBLIC_IP_URL.finditer(line):
+        try:
+            if ipaddress.ip_address(m.group(1)).is_global:
+                return True
+        except ValueError:
+            continue
+    return False
+
+
+# Groovy and Kotlin that run what a URL returns.
+_URL_RUN = re.compile(
+    r"\bURL\s*\([^)]{0,500}\)\s*\.\s*(text|readText\s*\(\s*\)|openStream\s*\(\s*\))"
+    r".{0,200}(\.execute\s*\(|\bevaluate\s*\(|\bEval\.\w+\s*\(|\bGroovyShell\b)"
+)
+_GRADLE_LOGIC_DIRS = ("buildSrc/", "build-logic/")
+_GRADLE_LOGIC_EXT = (".gradle", ".kts", ".kt", ".groovy", ".java")
+
+
+def _in_gradle_build_logic(path: str) -> bool:
+    # buildSrc and an included build-logic build are compiled and run when
+    # Gradle configures the project, like the build scripts themselves.
+    parts = f"/{path}"
+    return path.endswith(_GRADLE_LOGIC_EXT) and any(f"/{d}" in parts for d in _GRADLE_LOGIC_DIRS)
+
+
+_REMOTE_APPLY = re.compile(
+    r"""\bapply\s*\(?\s*from\s*[:=]\s*\(?\s*(?:uri\s*\()?\s*["'](https?://[^"']+)["']""",
+)
+
+
+def _gradle_script(tree: FileTree, path: str) -> Iterator[Finding]:
+    text = read_text(tree, path)
+    if text is None:
+        return
+    for number, raw in enumerate(text.splitlines(), start=1):
+        line = raw.strip()
+        if not line or line.startswith(("//", "/*", "*")):
+            continue
+        if _loader_shape(line) or _URL_RUN.search(line):
+            yield Finding(
+                Severity.CRITICAL,
+                "gradle-script",
+                path,
+                "Gradle runs this script when an IDE such as IntelliJ or Android Studio syncs "
+                "the project, and it decodes text into a shell or runs what it downloads",
+                number,
+                make_snippet(raw),
+            )
+            return
+    for number, raw in enumerate(text.splitlines(), start=1):
+        if raw.strip().startswith(("//", "/*", "*")):
+            continue
+        m = _REMOTE_APPLY.search(raw)
+        if m is None:
+            continue
+        url = m.group(1)
+        risky = url.lower().startswith("http:") or _loader_shape(url)
+        yield Finding(
+            Severity.CRITICAL if risky else Severity.WARNING,
+            "gradle-remote-script",
+            path,
+            "Gradle downloads this script and runs it when an IDE syncs the project"
+            + ("; the URL is plain HTTP or a raw IP address" if risky else ""),
+            number,
+            make_snippet(raw),
+        )
+        return
+
+
+# Gradle's own hosts and the mirrors many projects use.
+_GRADLE_HOSTS = frozenset(
+    {
+        "services.gradle.org", "downloads.gradle.org", "downloads.gradle-dn.com",
+        "repo.gradle.org", "mirrors.cloud.tencent.com", "mirrors.tencent.com",
+        "mirrors.aliyun.com", "mirrors.huaweicloud.com", "repo.huaweicloud.com",
+        "cache-redirector.jetbrains.com",
+    }
+)  # fmt: skip
+_DISTRIBUTION_URL = re.compile(r"^\s*distributionUrl\s*[=:]\s*(.+?)\s*$")
+
+
+def _gradle_wrapper(tree: FileTree, path: str) -> Iterator[Finding]:
+    text = read_text(tree, path)
+    if text is None:
+        return
+    for number, raw in enumerate(text.splitlines(), start=1):
+        m = _DISTRIBUTION_URL.match(raw)
+        if m is None:
+            continue
+        url = m.group(1).replace("\\:", ":").replace("\\=", "=")
+        scheme, sep, rest = url.partition("://")
+        if not sep:
+            # A relative URL is resolved against the properties file's folder.
+            target = resolve(parent(path), url.removeprefix("file:"))
+            if target is not None and target in tree.entries:
+                yield Finding(
+                    Severity.CRITICAL,
+                    "gradle-wrapper-url",
+                    path,
+                    "the Gradle wrapper runs a Gradle distribution the project ships, and IDEs "
+                    "use it to sync the project when it opens",
+                    number,
+                    make_snippet(raw),
+                )
+            return
+        host = rest.split("/", 1)[0].split("@")[-1].split(":")[0].lower()
+        if scheme.lower() not in ("http", "https") or host in _GRADLE_HOSTS:
+            return
+        risky = scheme.lower() == "http" or _loader_shape(url)
+        yield Finding(
+            Severity.CRITICAL if risky else Severity.WARNING,
+            "gradle-wrapper-url",
+            path,
+            f"the Gradle wrapper downloads and runs a Gradle distribution from {host}, and IDEs "
+            "use it to sync the project when it opens"
+            + ("; the URL is plain HTTP or a raw IP address" if risky else ""),
+            number,
+            make_snippet(raw),
+        )
+        return
+
+
+_MSBUILD_EXT = (".csproj", ".vbproj", ".fsproj", ".vcxproj", ".proj", ".props", ".targets")
+_EXEC_COMMAND = re.compile(r"""<Exec\b[^>]{0,1000}?\bCommand\s*=\s*(?:"([^"]*)"|'([^']*)')""", re.I)
+_EVENT_OPEN = re.compile(r"<(?:PreBuildEvent|PostBuildEvent)\b[^>]{0,2000}>", re.I)
+_EVENT_CLOSE = re.compile(r"</(?:PreBuildEvent|PostBuildEvent)\s*>", re.I)
+_TASK_OPEN = re.compile(
+    r"""<UsingTask\b[^>]{0,2000}?TaskFactory\s*=\s*["'](?:Roslyn)?CodeTaskFactory["'][^>]{0,2000}>""",
+    re.I,
+)
+_TASK_CLOSE = re.compile(r"</UsingTask\s*>", re.I)
+
+
+def _bodies(
+    text: str, opening: re.Pattern[str], closing: re.Pattern[str]
+) -> Iterator[tuple[int, str]]:
+    """(start, text) of each element body, matched to the next closing tag.
+
+    The closing tags are found once, so a file full of unclosed tags still
+    takes linear time.
+    """
+    ends = [m.start() for m in closing.finditer(text)]
+    for m in opening.finditer(text):
+        k = bisect.bisect_left(ends, m.end())
+        if k < len(ends):
+            yield m.end(), text[m.end() : ends[k]]
+
+
+_TASK_FETCH = re.compile(
+    r"\b(WebClient|HttpClient|WebRequest|TcpClient)\b|Download(String|Data|File)\w*\s*\(|"
+    r"FromBase64String\s*\("
+)
+_TASK_RUN = re.compile(
+    r"\bProcess\.Start\s*\(|\bAssembly\.(Load|LoadFrom|LoadFile|UnsafeLoadFrom)\s*\(|"
+    r"\bActivator\.CreateInstance\b|\bMarshal\.GetDelegateForFunctionPointer\b|\bVirtualAlloc\b"
+)
+
+
+def _msbuild(tree: FileTree, path: str) -> Iterator[Finding]:
+    text = read_text(tree, path)
+    if text is None:
+        return
+    commands = [
+        (m.start(), m.group(1) if m.group(1) is not None else m.group(2))
+        for m in _EXEC_COMMAND.finditer(text)
+    ]
+    commands += list(_bodies(text, _EVENT_OPEN, _EVENT_CLOSE))
+    for start, command in sorted(commands):
+        for line in html.unescape(command).splitlines():
+            if _loader_shape(line):
+                yield Finding(
+                    Severity.CRITICAL,
+                    "msbuild-command",
+                    path,
+                    "MSBuild runs this command when the project builds, and it decodes text "
+                    "into a shell or downloads and runs something",
+                    text.count("\n", 0, start) + 1,
+                    make_snippet(line),
+                )
+                return
+    for start, code in _bodies(text, _TASK_OPEN, _TASK_CLOSE):
+        run = _TASK_RUN.search(code)
+        if run is not None and _TASK_FETCH.search(code):
+            pos = start + run.start()
+            yield Finding(
+                Severity.CRITICAL,
+                "msbuild-inline-task",
+                path,
+                "this inline MSBuild task is C# that runs when the task does, and it downloads "
+                "or decodes something and then runs or loads it",
+                text.count("\n", 0, pos) + 1,
+                make_snippet(_line_at(text, pos)),
+            )
+            return
+
+
+def _line_at(text: str, pos: int) -> str:
+    start = text.rfind("\n", 0, pos) + 1
+    end = text.find("\n", pos)
+    return text[start : end if end != -1 else len(text)]
