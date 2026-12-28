@@ -1,0 +1,156 @@
+name: dontrun pull request scan
+description: Report files a pull request adds that run on their own, such as install scripts, folder-open tasks and agent hooks.
+author: wubeZ
+branding:
+  icon: shield
+  color: red
+
+inputs:
+  min-severity:
+    description: The lowest severity to report, warning or critical.
+    required: false
+    default: warning
+  fail-on:
+    description: Fail the check when the pull request adds a finding of this severity or worse. One of critical, warning or never.
+    required: false
+    default: critical
+  exclude:
+    description: Paths to leave out, as globs such as tests/*, one per line.
+    required: false
+    default: ""
+  sarif:
+    description: Upload the new findings to GitHub code scanning. The job needs security-events write permission. Skipped for pull requests from forks, whose token can't upload.
+    required: false
+    default: "false"
+
+outputs:
+  new-critical:
+    description: How many critical findings the pull request adds.
+    value: ${{ steps.scan.outputs.new-critical }}
+  new-warnings:
+    description: How many warnings the pull request adds.
+    value: ${{ steps.scan.outputs.new-warnings }}
+
+runs:
+  using: composite
+  steps:
+    # pull_request_target runs with a token that can write to the repo and
+    # with the repo's secrets, while this action reads files from a fork.
+    # dontrun runs nothing from them, but the action refuses that event
+    # rather than depend on it.
+    - name: Check the event and inputs
+      shell: bash
+      env:
+        EVENT: ${{ github.event_name }}
+        FAIL_ON: ${{ inputs.fail-on }}
+        MIN_SEVERITY: ${{ inputs.min-severity }}
+      run: |
+        if [ "$EVENT" != pull_request ]; then
+          echo "::error title=dontrun::this action runs on pull_request events only, not $EVENT"
+          exit 1
+        fi
+        if [ "$RUNNER_OS" = Windows ]; then
+          echo "::error title=dontrun::this action runs on Linux and macOS runners"
+          exit 1
+        fi
+        case "$FAIL_ON" in critical|warning|never) ;; *)
+          echo "::error title=dontrun::fail-on is critical, warning or never, not $FAIL_ON"
+          exit 1 ;;
+        esac
+        case "$MIN_SEVERITY" in critical|warning) ;; *)
+          echo "::error title=dontrun::min-severity is warning or critical, not $MIN_SEVERITY"
+          exit 1 ;;
+        esac
+        # The last step deletes this folder, so it must not be the project's own.
+        if [ -e "$GITHUB_WORKSPACE/.dontrun-pull-request" ]; then
+          echo "::error title=dontrun::.dontrun-pull-request already exists in the workspace"
+          exit 1
+        fi
+
+    # GitHub's merge commit for the pull request, and its first parent, the
+    # base it merged into. dontrun reads both from .git and never runs git
+    # or anything else in this folder.
+    - name: Fetch the pull request's merge commit
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        path: .dontrun-pull-request
+        fetch-depth: 2
+        persist-credentials: false
+
+    - name: Set up Python
+      id: python
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: "3.12"
+        update-environment: false
+
+    # dontrun itself runs from this action's own files, at the commit the
+    # workflow pinned. Only its dependencies come from PyPI, pinned by hash.
+    - name: Install dontrun's dependencies
+      shell: bash
+      working-directory: ${{ runner.temp }}
+      env:
+        PYTHON: ${{ steps.python.outputs.python-path }}
+      run: |
+        "$PYTHON" -I -m venv "$RUNNER_TEMP/dontrun-venv"
+        "$RUNNER_TEMP/dontrun-venv/bin/python" -I -m pip install --quiet \
+          --disable-pip-version-check --require-hashes --no-deps --only-binary :all: \
+          -r "$GITHUB_ACTION_PATH/action/requirements.txt"
+
+    - name: Scan what the pull request adds
+      id: scan
+      shell: bash
+      working-directory: ${{ runner.temp }}
+      env:
+        EXCLUDE: ${{ inputs.exclude }}
+        MIN_SEVERITY: ${{ inputs.min-severity }}
+        REPO: ${{ github.workspace }}/.dontrun-pull-request
+      run: |
+        args=(diff HEAD^1 HEAD --repo "$REPO" --github --min-severity "$MIN_SEVERITY"
+          --sarif-file "$RUNNER_TEMP/dontrun.sarif")
+        while IFS= read -r glob; do
+          glob="${glob#"${glob%%[![:space:]]*}"}"
+          glob="${glob%"${glob##*[![:space:]]}"}"
+          if [ -n "$glob" ]; then args+=(--exclude "$glob"); fi
+        done <<< "$EXCLUDE"
+        code=0
+        "$RUNNER_TEMP/dontrun-venv/bin/python" -I "$GITHUB_ACTION_PATH/action/run.py" \
+          "${args[@]}" || code=$?
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+        # 3 means dontrun couldn't compare the two commits.
+        [ "$code" -le 2 ]
+
+    - name: Upload to code scanning
+      if: inputs.sarif == 'true' && github.event.pull_request.head.repo.full_name == github.repository
+      uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+      with:
+        sarif_file: ${{ runner.temp }}/dontrun.sarif
+        category: dontrun
+        checkout_path: ${{ github.workspace }}/.dontrun-pull-request
+
+    - name: Say why code scanning was skipped
+      if: inputs.sarif == 'true' && github.event.pull_request.head.repo.full_name != github.repository
+      shell: bash
+      run: echo "::notice title=dontrun::not uploaded to code scanning, because a pull request from a fork has a read-only token"
+
+    - name: Pass or fail
+      shell: bash
+      env:
+        CODE: ${{ steps.scan.outputs.exit-code }}
+        CRITICAL: ${{ steps.scan.outputs.new-critical }}
+        FAIL_ON: ${{ inputs.fail-on }}
+        WARNINGS: ${{ steps.scan.outputs.new-warnings }}
+      run: |
+        echo "dontrun: the pull request adds $CRITICAL critical findings and $WARNINGS warnings"
+        case "$FAIL_ON" in
+          critical) [ "$CODE" -lt 2 ] ;;
+          warning) [ "$CODE" -lt 1 ] ;;
+          never) true ;;
+        esac
+
+    - name: Remove the pull request's files
+      if: always()
+      shell: bash
+      env:
+        REPO: ${{ github.workspace }}/.dontrun-pull-request
+      run: rm -rf "$REPO"

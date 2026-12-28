@@ -42,7 +42,7 @@ dontrun diff main my-branch
 dontrun diff HEAD^1 HEAD --repo path/to/clone   # a merge commit against its base
 ```
 
-A revision is a commit SHA-1, `HEAD`, or a branch or tag name, followed by any number of `^` or `^N` parent steps. Two findings match when they have the same severity, rule, path, message and snippet, so a finding that only moved to another line isn't new. The exit code counts only the new findings: 0 for none, 1 for warnings, 2 for critical, and 3 when dontrun couldn't compare. `--json`, `--sarif`, `--min-severity` and `--exclude` work as they do for a scan. `--github` prints GitHub Actions annotations and writes a job summary and step outputs, and `--sarif-file FILE` also writes SARIF.
+A revision is a commit SHA-1, `HEAD`, or a branch or tag name, followed by any number of `^` or `^N` parent steps. Two findings match when they have the same severity, rule, path, message and snippet, so a finding that only moved to another line isn't new. The exit code counts only the new findings: 0 for none, 1 for warnings, 2 for critical, and 3 when dontrun couldn't compare. `--json`, `--sarif`, `--min-severity` and `--exclude` work as they do for a scan. `--github` prints GitHub Actions annotations and writes a job summary and step outputs, and `--sarif-file FILE` also writes SARIF. [The GitHub Action](action.md) runs it on each pull request.
 
 ## JSON
 

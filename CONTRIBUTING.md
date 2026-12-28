@@ -20,6 +20,7 @@ A pull request needs all four to pass.
 ```sh
 uv run python -m dontrun.rules > docs/rules.md   # after changing a rule
 GITHUB_TOKEN=... uv run python scripts/update_malicious_packages.py  # refresh the npm malware list
+uv run python scripts/update_action_requirements.py  # after uv.lock changes dulwich or urllib3
 uv run python scripts/build_web.py _site && python3 -m http.server -d _site  # build and serve the scan page
 vhs docs/demo.tape                               # retake the recording
 ```

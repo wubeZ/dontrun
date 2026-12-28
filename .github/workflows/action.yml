@@ -1,0 +1,30 @@
+name: Action self-test
+
+# Runs this repo's own action on each pull request, so a change to
+# action.yml, action/ or the diff code is tried on a real pull request
+# before it's released.
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: action-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    name: dontrun on this pull request
+    runs-on: ubuntu-latest
+    steps:
+      # $/ is this repo at the commit that's running, the pull request's merge
+      # commit, so the action under test is the pull request's own. It needs
+      # no checkout; the action fetches what it scans by itself.
+      - id: dontrun
+        uses: $/
+        with:
+          # The tests hold hostile samples on purpose.
+          exclude: |
+            tests/*

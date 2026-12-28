@@ -19,6 +19,7 @@ A cloned repo never brings hooks with it, but a zip does. Fake interviews like t
 - **Runs in the browser.** The [scan page](https://wubez.github.io/dontrun/) runs the same scanner on a zip or a folder, uploads nothing, and says what to do after a critical result ([The scan page](https://github.com/wubeZ/dontrun/blob/main/docs/scan-page.md)).
 - **Checks your own settings.** `dontrun harden` checks the git, editor, shell prompt, package manager, direnv and AI agent settings that block these attacks even when you forget to scan, and `--apply` makes the changes after a backup ([Check your own settings](https://github.com/wubeZ/dontrun/blob/main/docs/harden.md)).
 - **Scans before a coding agent starts.** `dontrun guard claude` starts Claude Code or Codex only when the folder has nothing critical, and `dontrun hook` blocks the first prompt in a folder that does ([Coding agents](https://github.com/wubeZ/dontrun/blob/main/docs/agents.md)).
+- **Checks pull requests.** The GitHub Action reports only what a pull request adds that runs on its own, as annotations on its files, and can upload them to code scanning ([The GitHub Action](https://github.com/wubeZ/dontrun/blob/main/docs/action.md)).
 - **Fits into CI.** `--json` has a schema, `--sarif` feeds GitHub code scanning, and the exit code says whether anything critical turned up ([Scanning](https://github.com/wubeZ/dontrun/blob/main/docs/usage.md#github-code-scanning)).
 
 <img src="https://raw.githubusercontent.com/wubeZ/dontrun/main/docs/scan-page.png" alt="The scan page after scanning the sample: two critical git hooks, with what to do about the selected one" width="100%">
@@ -36,6 +37,25 @@ dontrun path/to/assessment.zip
 To check a zip or a folder without installing anything, drop it on the [scan page](https://wubez.github.io/dontrun/). "Scan the sample" there scans the same harmless copy.
 
 Expect warnings on ordinary projects. Many honest projects build with a `prepare` script, run a known tool such as `patch-package` from `postinstall`, or ship a `setup.py`. A warning names what will run and when, so read it before you take that action. Only a critical finding means you shouldn't open the project. `dontrun explain RULE` says what a rule means, and `--min-severity critical` hides warnings.
+
+## GitHub Action
+
+Add this workflow to report what each pull request adds that runs on its own. A project's existing `setup.py` or `prepare` script doesn't warn on every pull request, only a new or changed one does.
+
+```yaml
+name: dontrun
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  dontrun:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: wubeZ/dontrun@<commit SHA of a release tag> # v0.9.0
+```
+
+The check fails on a new critical finding. [docs/action.md](https://github.com/wubeZ/dontrun/blob/main/docs/action.md) lists the inputs, covers code scanning and pull requests from forks, and explains what the action compares.
 
 ## What it checks
 
@@ -74,6 +94,7 @@ A clean scan means dontrun found nothing it has a rule for. It doesn't catch a b
 | [Scanning](https://github.com/wubeZ/dontrun/blob/main/docs/usage.md) | Every flag, critical and warning, exit codes, repo links, JSON and SARIF |
 | [The scan page](https://github.com/wubeZ/dontrun/blob/main/docs/scan-page.md) | How the browser version runs, and what it can't do |
 | [Check your own settings](https://github.com/wubeZ/dontrun/blob/main/docs/harden.md) | `dontrun harden`: what it checks and what `--apply` changes |
+| [The GitHub Action](https://github.com/wubeZ/dontrun/blob/main/docs/action.md) | Scanning pull requests for what they add, inputs, code scanning and forks |
 | [Coding agents](https://github.com/wubeZ/dontrun/blob/main/docs/agents.md) | `dontrun guard` and `dontrun hook` for Claude Code and Codex |
 | [Rules](https://github.com/wubeZ/dontrun/blob/main/docs/rules.md) | Every rule, why it matters and how to fix it |
 | [JSON schema](https://github.com/wubeZ/dontrun/blob/main/docs/schema.json) | The `--json` output format |
