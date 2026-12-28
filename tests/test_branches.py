@@ -42,7 +42,7 @@ def test_upwork_sample_scans_both_branches(upwork_repo: Path, scan_json: Scan) -
     code, report = scan_json(upwork_repo)
 
     assert code == 2
-    assert report["refs_scanned"] == ["assessment", "main"]
+    assert report["refs_scanned"] == ["main", "assessment"]
     # The brief on `assessment` is harmless; only the hooks are reported.
     assert {r[1] for r in rules(report)} == {"git-hook"}
 
@@ -110,7 +110,7 @@ def test_packed_objects_and_refs(upwork_repo: Path, scan_json: Scan) -> None:
 
     _, report = scan_json(upwork_repo)
 
-    assert report["refs_scanned"] == ["assessment", "feature", "main"]
+    assert report["refs_scanned"] == ["main", "assessment", "feature"]
     [task] = by_rule(report, "vscode-task-folder-open")
     assert task["refs"] == ["feature"]
 
@@ -238,5 +238,145 @@ def test_scan_reports_each_ref_before_scanning_it(upwork_repo: Path) -> None:
     with open_tree(upwork_repo) as tree:
         result = scan_all(tree, Limits(), on_ref=on_ref)
 
-    assert result.refs_scanned == ["assessment", "main"]
+    assert result.refs_scanned == ["main", "assessment"]
     assert calls == [(1, 2), (2, 2)]
+
+
+def tag(repo_path: Path, name: str, commit: ObjectID) -> None:
+    repo = Repo(str(repo_path))
+    repo.refs[Ref(f"refs/tags/{name}".encode())] = commit
+    repo.close()
+
+
+def drop_branch(repo_path: Path, branch: str) -> None:
+    repo = Repo(str(repo_path))
+    del repo.refs[Ref(f"refs/heads/{branch}".encode())]
+    repo.close()
+
+
+def old_release(repo_path: Path, extra: dict[str, bytes]) -> ObjectID:
+    """Commit `extra` on main, then a commit that removes it again, like an old release.
+
+    Returns the older commit, which still has `extra`.
+    """
+    base = {p: d for p, d in files_under(repo_path).items() if not p.startswith(".git/")}
+    repo = Repo(str(repo_path))
+    main = repo.refs[Ref(b"refs/heads/main")]
+    repo.close()
+    old = commit_files(repo_path, base | extra, branch="main", parents=[main])
+    commit_files(repo_path, base, branch="main", parents=[old])
+    return old
+
+
+def test_finding_only_on_an_old_tag_does_not_make_the_verdict_critical(
+    clean_repo: Path, scan_json: Scan, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from dontrun.cli import run
+
+    tag(clean_repo, "v0.1", old_release(clean_repo, {".vscode/tasks.json": HOSTILE_TASK}))
+
+    code, report = scan_json(clean_repo)
+
+    assert code == 1
+    assert report["verdict"] == "warning"
+    [task] = by_rule(report, "vscode-task-folder-open")
+    assert task["severity"] == "critical"
+    assert task["refs"] == ["tag v0.1"]
+    assert task["old_tags"] is True
+
+    assert run([str(clean_repo)]) == 1
+    out = capsys.readouterr().out
+    assert "Only on old tags, which are earlier commits of the default branch." in out
+    assert "only on tag v0.1; checking it out brings this in" in out
+    assert out.rstrip().endswith(
+        "nothing found that runs on its own outside old tags. "
+        "1 finding is only on old tags, and it is critical."
+    )
+    assert "Don't open" not in out
+
+
+def test_tag_on_a_side_commit_still_counts(clean_repo: Path, scan_json: Scan) -> None:
+    # A brief can say "git checkout v1.0" as easily as "git checkout assessment".
+    side = add_branch(clean_repo, "tmp", {".vscode/tasks.json": HOSTILE_TASK})
+    drop_branch(clean_repo, "tmp")
+    tag(clean_repo, "v1.0", side)
+
+    code, report = scan_json(clean_repo)
+
+    assert code == 2
+    assert report["verdict"] == "critical"
+    [task] = by_rule(report, "vscode-task-folder-open")
+    assert task["refs"] == ["tag v1.0"]
+    assert task["old_tags"] is False
+
+
+def test_old_tag_finding_that_is_also_on_a_branch_counts(clean_repo: Path, scan_json: Scan) -> None:
+    old = old_release(clean_repo, {".vscode/tasks.json": HOSTILE_TASK})
+    tag(clean_repo, "v0.1", old)
+    add_branch(clean_repo, "feature", {".vscode/tasks.json": HOSTILE_TASK})
+
+    code, report = scan_json(clean_repo)
+
+    assert code == 2
+    [task] = by_rule(report, "vscode-task-folder-open")
+    assert task["refs"] == ["feature", "tag v0.1"]
+    assert task["old_tags"] is False
+
+
+def test_old_and_side_tags_of_one_finding_count(clean_repo: Path, scan_json: Scan) -> None:
+    tag(clean_repo, "v0.1", old_release(clean_repo, {".vscode/tasks.json": HOSTILE_TASK}))
+    side = add_branch(clean_repo, "tmp", {".vscode/tasks.json": HOSTILE_TASK})
+    drop_branch(clean_repo, "tmp")
+    tag(clean_repo, "v9", side)
+
+    code, report = scan_json(clean_repo)
+
+    assert code == 2
+    [task] = by_rule(report, "vscode-task-folder-open")
+    assert task["old_tags"] is False
+
+
+def test_tag_behind_missing_history_counts(clean_repo: Path, scan_json: Scan) -> None:
+    tag(clean_repo, "v0.1", old_release(clean_repo, {".vscode/tasks.json": HOSTILE_TASK}))
+    # Point main at a copy of its commit whose parent is missing, as at the
+    # edge of a shallow clone, so the walk can't reach the tag.
+    repo = Repo(str(clean_repo))
+    newest = repo[repo.refs[Ref(b"refs/heads/main")]]
+    assert isinstance(newest, Commit)
+    shallow = newest.copy()
+    assert isinstance(shallow, Commit)
+    shallow.parents = [ObjectID(b"0" * 40)]
+    repo.object_store.add_object(shallow)
+    repo.refs[Ref(b"refs/heads/main")] = shallow.id
+    repo.close()
+
+    code, report = scan_json(clean_repo)
+
+    assert code == 2
+    [task] = by_rule(report, "vscode-task-folder-open")
+    assert task["old_tags"] is False
+
+
+def test_default_branch_is_scanned_first_and_kept_under_the_ref_limit(
+    clean_repo: Path, scan_json: Scan, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from dontrun import scanner
+
+    monkeypatch.setattr(scanner, "MAX_REFS", 2)
+    for name in ("a", "b", "c"):
+        add_branch(clean_repo, name, {})
+
+    _, report = scan_json(clean_repo)
+
+    assert report["refs_scanned"] == ["main", "a"]
+
+
+def test_old_tag_findings_do_not_stop_guard(clean_repo: Path) -> None:
+    from dontrun.agent import scan_folder, verdict
+
+    tag(clean_repo, "v0.1", old_release(clean_repo, {".vscode/tasks.json": HOSTILE_TASK}))
+
+    found = verdict(scan_folder(clean_repo, Limits()))
+
+    assert found.critical == []
+    assert found.warnings == 1

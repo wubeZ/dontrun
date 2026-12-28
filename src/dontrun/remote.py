@@ -163,14 +163,19 @@ def fetch(url: str, limits: Limits, all_refs: bool = True) -> MemTree:
         nonlocal total_refs
         if client.dumb:
             raise NotScannable(f"{url} isn't served with git's smart HTTP protocol")
+        head = refs.get(Ref(b"HEAD"))
+        # Refs at HEAD's commit go first, branches before tags, so the ref
+        # limit never drops the default branch.
         listed = sorted(
-            (name, sha)
-            for name, sha in refs.items()
-            if name.startswith(_REF_PREFIXES) and not name.endswith(b"^{}")
+            (
+                (name, sha)
+                for name, sha in refs.items()
+                if name.startswith(_REF_PREFIXES) and not name.endswith(b"^{}")
+            ),
+            key=lambda ref: (ref[1] != head, not ref[0].startswith(b"refs/heads/"), ref[0]),
         )
         if not all_refs:
-            head = refs.get(Ref(b"HEAD"))
-            listed = [(n, s) for n, s in listed if s == head][:1] or listed[:1]
+            listed = listed[:1]
         total_refs = len(listed)
         for name, sha in listed[:MAX_REFS]:
             chosen.append((name.decode("utf-8", "replace"), sha.decode("ascii", "replace")))

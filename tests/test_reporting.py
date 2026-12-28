@@ -117,3 +117,68 @@ def test_text_report_omits_branches_line_for_single_ref() -> None:
 
     multiple = to_text("https://example.com/repo", [], refs_scanned=["main", "dev"])
     assert "Also scanned 2 branches and tags without checking them out." in multiple
+
+
+def test_text_summary_counts_old_tags_apart() -> None:
+    from dontrun.finding import Finding, Severity
+    from dontrun.report import exit_code
+
+    findings = [
+        Finding(Severity.WARNING, "git-too-many-refs", ".git", "repo has 330 branches and tags"),
+        Finding(
+            Severity.CRITICAL,
+            "npm-install-script",
+            "package.json",
+            "npm runs the 'install' script on npm install",
+            10,
+            refs=("tag 0.10.0",),
+            old_tags=True,
+        ),
+        Finding(
+            Severity.WARNING,
+            "content-shady-link",
+            "docs/index.html",
+            "links to bit.ly",
+            257,
+            refs=("tag 2.3.12",),
+            old_tags=True,
+        ),
+    ]
+
+    text = to_text("https://example.com/repo", findings)
+
+    assert exit_code(findings) == 1
+    assert (
+        text.index("git-too-many-refs")
+        < text.index("Only on old tags")
+        < text.index("npm-install-script")
+    )
+    assert text.endswith(
+        "https://example.com/repo: 1 warning, no critical findings. "
+        "2 more findings are only on old tags, 1 of them critical."
+    )
+
+
+def test_old_tag_report_matches_schema(clean_repo: Path, scan_json: Scan) -> None:
+    from dulwich.refs import Ref
+    from dulwich.repo import Repo
+
+    base = {p: d for p, d in files_under(clean_repo).items() if not p.startswith(".git/")}
+    repo = Repo(str(clean_repo))
+    main = repo.refs[Ref(b"refs/heads/main")]
+    repo.close()
+    old = commit_files(
+        clean_repo,
+        base | {"package.json": b'{"scripts": {"install": "node x.js"}}'},
+        branch="main",
+        parents=[main],
+    )
+    commit_files(clean_repo, base, branch="main", parents=[old])
+    repo = Repo(str(clean_repo))
+    repo.refs[Ref(b"refs/tags/v0")] = old
+    repo.close()
+
+    _, report = scan_json(clean_repo)
+
+    assert [f["old_tags"] for f in report["findings"]] == [True]
+    jsonschema.validate(report, SCHEMA)

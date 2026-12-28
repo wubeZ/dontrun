@@ -50,7 +50,7 @@ def test_demo_finds_the_hooks(capsys: pytest.CaptureFixture[str]) -> None:
         ("critical", "git-hook", "Python/.git/hooks/post-checkout"),
         ("critical", "git-hook", "Python/.git/hooks/pre-commit"),
     }
-    assert report["refs_scanned"] == ["assessment", "main"]
+    assert report["refs_scanned"] == ["main", "assessment"]
 
 
 def test_demo_text(capsys: pytest.CaptureFixture[str]) -> None:

@@ -88,7 +88,10 @@ def test_branch_findings_name_their_branches() -> None:
     result = results(sarif([finding], ["dev", "main"]))[0]
     assert "on branches and tags dev" in result["message"]["text"]
     assert result["properties"] == {"refs": ["dev"]}
-    assert only_run(sarif([], ["dev", "main"]))["properties"] == {"refsScanned": ["dev", "main"]}
+    assert only_run(sarif([], ["dev", "main"]))["properties"] == {
+        "refsScanned": ["dev", "main"],
+        "oldTagFindings": 0,
+    }
 
 
 def test_fingerprints_are_stable_and_distinct() -> None:
@@ -111,3 +114,21 @@ def test_cli_rejects_json_and_sarif_together(tmp_path: Path) -> None:
     with pytest.raises(SystemExit) as err:
         cli.run([str(tmp_path), "--json", "--sarif"])
     assert err.value.code == 3
+
+
+def test_old_tag_findings_are_left_out() -> None:
+    old = Finding(
+        Severity.CRITICAL,
+        "npm-install-script",
+        "package.json",
+        "runs on install",
+        10,
+        refs=("tag 0.1",),
+        old_tags=True,
+    )
+    branch = Finding(
+        Severity.WARNING, "npm-install-script", "package.json", "runs on install", 3, refs=("dev",)
+    )
+    doc = sarif([branch, old], ["main", "dev", "tag 0.1"])
+    assert [r["level"] for r in results(doc)] == ["warning"]
+    assert only_run(doc)["properties"]["oldTagFindings"] == 1

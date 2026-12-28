@@ -42,6 +42,7 @@ def test_page_finds_what_the_cli_finds(tmp_path: Path, scan_json: Scan) -> None:
 
     assert page["findings"] == cli["findings"]
     assert page["summary"] == cli["summary"]
+    assert page["verdict"] == cli["verdict"] == "critical"
     assert page["refs_scanned"] == cli["refs_scanned"]
 
 

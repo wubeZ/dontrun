@@ -331,17 +331,29 @@ function show(doc) {
   result = doc;
   const critical = doc.summary.critical;
   const warnings = doc.summary.warning;
-  $("next").hidden = !critical;
-  if (critical) {
+  // A finding only on old tags is listed but counts as a warning at most.
+  const counted = doc.findings.filter((f) => !f.old_tags);
+  const countedCritical = counted.filter((f) => f.severity === "critical").length;
+  const countedWarnings = counted.length - countedCritical;
+  const old = doc.findings.length - counted.length;
+  const oldNote = old
+    ? ` ${plural(old, "finding is", "findings are")} only on old tags, which a branch checkout doesn't bring in.`
+    : "";
+  $("next").hidden = doc.verdict !== "critical";
+  if (doc.verdict === "critical") {
     setState(
       "critical",
       "Don't open this project",
-      `${plural(critical, "critical finding", "critical findings")}` +
-        (warnings ? ` and ${plural(warnings, "warning", "warnings")}` : "") +
-        ". Don't open, install, test or commit until you've read each one.",
+      `${plural(countedCritical, "critical finding", "critical findings")}` +
+        (countedWarnings ? ` and ${plural(countedWarnings, "warning", "warnings")}` : "") +
+        ". Don't open, install, test or commit until you've read each one." +
+        oldNote,
     );
-  } else if (warnings) {
-    setState("warning", "Read the warnings first", `${plural(warnings, "warning", "warnings")}, nothing critical. Each one names what would run and when.`);
+  } else if (doc.verdict === "warning") {
+    const lead = countedWarnings
+      ? `${plural(countedWarnings, "warning", "warnings")}, nothing critical. Each one names what would run and when.`
+      : "Nothing critical outside old tags.";
+    setState("warning", "Read the warnings first", lead + oldNote);
   } else {
     setState("clear", "No findings", "Nothing in it runs when you open, install or build it.");
     const checked = [
@@ -485,7 +497,11 @@ function renderDetail() {
   const add = (term, node) => dl.append(el("dt", null, term), node);
   if (f.refs.length) {
     const shown = f.refs.slice(0, 5).join(", ") + (f.refs.length > 5 ? ` and ${f.refs.length - 5} more` : "");
-    add("Only on", el("dd", null, `${shown}. Checking it out brings this in.`));
+    if (f.old_tags) {
+      add("Only on old tags", el("dd", null, `${shown}. These tags are earlier commits of the default branch, so checking out a branch doesn't bring this in. It doesn't count toward the verdict.`));
+    } else {
+      add("Only on", el("dd", null, `${shown}. Checking it out brings this in.`));
+    }
   }
   if (rule) {
     const fix = el("dd", "fix");

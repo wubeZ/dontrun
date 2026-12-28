@@ -4,15 +4,20 @@
   "title": "dontrun report",
   "description": "What `dontrun --json` prints. schema_version changes when a field changes meaning or goes away.",
   "type": "object",
-  "required": ["schema_version", "tool", "version", "target", "summary", "refs_scanned", "findings"],
+  "required": ["schema_version", "tool", "version", "target", "verdict", "summary", "refs_scanned", "findings"],
   "additionalProperties": false,
   "properties": {
     "schema_version": { "const": 1 },
     "tool": { "const": "dontrun" },
     "version": { "type": "string", "description": "The dontrun version." },
     "target": { "type": "string", "description": "The folder or zip, as given on the command line." },
+    "verdict": {
+      "enum": ["clean", "warning", "critical"],
+      "description": "What the exit code says: critical is 2, warning is 1, clean is 0. A finding only on old tags makes it warning at most."
+    },
     "summary": {
       "type": "object",
+      "description": "How many findings of each severity are listed, old tags included.",
       "required": ["warning", "critical"],
       "additionalProperties": false,
       "properties": {
@@ -28,13 +33,13 @@
     "findings": {
       "type": "array",
       "items": { "$ref": "#/$defs/finding" },
-      "description": "Most severe first."
+      "description": "Most severe first, with findings only on old tags last."
     }
   },
   "$defs": {
     "finding": {
       "type": "object",
-      "required": ["severity", "rule_id", "path", "line", "message", "snippet", "refs"],
+      "required": ["severity", "rule_id", "path", "line", "message", "snippet", "refs", "old_tags"],
       "additionalProperties": false,
       "properties": {
         "severity": { "enum": ["warning", "critical"] },
@@ -47,6 +52,10 @@
           "type": "array",
           "items": { "type": "string" },
           "description": "Empty when the finding is in the files as given. Otherwise the branches and tags that have it."
+        },
+        "old_tags": {
+          "type": "boolean",
+          "description": "True when every ref is a tag that points into the default branch's history. Such a finding counts toward the verdict as a warning at most."
         }
       }
     }

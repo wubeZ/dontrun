@@ -228,3 +228,44 @@ def test_page_link_scans_the_repo(tmp_path: Path, serve: Serve, scan_json: Scan)
 
     assert code == 2
     assert "feature" in report["refs_scanned"]
+
+
+def make_old_release_repo(path: Path) -> Path:
+    """Like an old project: tag v0.1 had an install hook, and main has since dropped it."""
+    Repo.init(str(path), mkdir=True).close()
+    old = commit_files(path, {"README.md": b"# demo\n", "package.json": PAYLOAD}, branch="main")
+    commit_files(path, {"README.md": b"# demo\n"}, branch="main", parents=[old])
+    repo = Repo(str(path))
+    repo.refs[Ref(b"refs/tags/v0.1")] = old
+    repo.refs.set_symbolic_ref(Ref(b"HEAD"), Ref(b"refs/heads/main"))
+    repo.close()
+    return path
+
+
+def test_url_scan_reports_old_tags_apart(tmp_path: Path, serve: Serve, scan_json: Scan) -> None:
+    url = serve(make_old_release_repo(tmp_path / "repo"))
+
+    code, report = scan_json(url)  # type: ignore[arg-type]
+
+    assert code == 1
+    assert report["verdict"] == "warning"
+    [finding] = report["findings"]
+    assert (finding["severity"], finding["refs"], finding["old_tags"]) == (
+        C,
+        ["tag v0.1"],
+        True,
+    )
+
+
+def test_ref_limit_keeps_the_default_branch(
+    tmp_path: Path, serve: Serve, scan_json: Scan, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(remote, "MAX_REFS", 1)
+    path = make_repo(tmp_path / "repo")
+    # "a" sorts before "feature" and "main", so it would take the only slot.
+    commit_files(path, {"README.md": b"# a\n"}, branch="a")
+    url = serve(path)
+
+    _, report = scan_json(url)  # type: ignore[arg-type]
+
+    assert report["refs_scanned"] == ["main"]

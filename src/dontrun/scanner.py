@@ -3,6 +3,8 @@
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 
+from dulwich.objects import Commit
+
 from dontrun.checks import scan
 from dontrun.checks._git import git_dirs, work_tree
 from dontrun.finding import Finding, Severity
@@ -11,6 +13,7 @@ from dontrun.gitobjects import (
     GitReadError,
     ObjectReader,
     Ref,
+    head_ref,
     peel_to_commit,
     read_refs,
 )
@@ -18,6 +21,9 @@ from dontrun.reftree import RefTree
 from dontrun.tree import FileTree, Limits
 
 MAX_REFS = 200
+# Commits read from the default branch's history to find out which tags are
+# old. A tag further back than this counts like a branch.
+MAX_HISTORY = 100_000
 
 _Key = tuple[Severity, str, str, int | None, str, str | None]
 _RefKey = tuple[Severity, str, str, str]
@@ -27,6 +33,15 @@ _RefKey = tuple[Severity, str, str, str]
 class ScanResult:
     findings: list[Finding]
     refs_scanned: list[str] = field(default_factory=lambda: list[str]())
+
+
+@dataclass
+class _Repo:
+    reader: ObjectReader
+    # The commit HEAD names, or None when HEAD is missing or unreadable.
+    head: str | None = None
+    # The commit of each tag scanned, by its label.
+    tags: dict[str, str] = field(default_factory=lambda: dict[str, str]())
 
 
 def _key(f: Finding) -> _Key:
@@ -56,11 +71,14 @@ def scan_all(
     # of times. The line and snippet shown are from the first ref.
     on_refs: dict[_RefKey, tuple[Finding, list[str]]] = {}
     scanned: list[str] = []
+    repo_of_tag: dict[str, _Repo] = {}
 
     repos = git_dirs(tree)
     for git_dir in repos:
-        reader = ObjectReader(tree, git_dir, limits.max_file_size, limits.max_total_size)
-        refs = sorted(read_refs(tree, git_dir).items())
+        repo = _Repo(ObjectReader(tree, git_dir, limits.max_file_size, limits.max_total_size))
+        head = head_ref(tree, git_dir)
+        # The default branch goes first, so the ref limit never drops it.
+        refs = sorted(read_refs(tree, git_dir).items(), key=lambda ref: (ref[0] != head, ref[0]))
         if len(refs) > MAX_REFS:
             findings.append(
                 Finding(
@@ -82,10 +100,10 @@ def scan_all(
             if len(repos) > 1:
                 label = f"{nested.rstrip('/') or '.'}: {label}"
             try:
-                commit = peel_to_commit(reader, sha)
+                commit = peel_to_commit(repo.reader, sha)
                 if commit is None:
                     continue
-                ref_tree = RefTree(reader, commit, nested, label, limits)
+                ref_tree = RefTree(repo.reader, commit, nested, label, limits)
             except BudgetExceeded:
                 findings.append(_budget_finding(git_dir, label))
                 break
@@ -100,6 +118,11 @@ def scan_all(
                 )
                 continue
             scanned.append(label)
+            if name == head:
+                repo.head = commit
+            elif name.startswith("refs/tags/"):
+                repo.tags[label] = commit
+                repo_of_tag[label] = repo
             if ref_tree.tree_id not in by_tree:
                 by_tree[ref_tree.tree_id] = scan(ref_tree)
             if ref_tree.truncated:
@@ -113,8 +136,58 @@ def scan_all(
             if ref_tree.truncated:
                 break
 
-    findings += [replace(f, refs=tuple(labels)) for f, labels in on_refs.values()]
+    old = _old_tags([labels for _, labels in on_refs.values()], repo_of_tag)
+    findings += [
+        replace(f, refs=tuple(labels), old_tags=all(label in old for label in labels))
+        for f, labels in on_refs.values()
+    ]
     return ScanResult(sorted(findings, key=Finding.sort_key), scanned)
+
+
+def _old_tags(ref_lists: list[list[str]], repo_of_tag: dict[str, _Repo]) -> set[str]:
+    """The tags that point into their repo's default branch history.
+
+    Only tags of findings that are on no branch are looked up, since a
+    finding that's on a branch counts whatever its tags are. A tag the walk
+    doesn't reach, because history is missing or too long, isn't old.
+    """
+    wanted: dict[int, tuple[_Repo, set[str]]] = {}
+    for labels in ref_lists:
+        if all(label in repo_of_tag for label in labels):
+            for label in labels:
+                repo = repo_of_tag[label]
+                wanted.setdefault(id(repo), (repo, set()))[1].add(label)
+    old: set[str] = set()
+    for repo, labels in wanted.values():
+        if repo.head is None:
+            continue
+        reached = _in_history(repo.reader, repo.head, {repo.tags[label] for label in labels})
+        old.update(label for label in labels if repo.tags[label] in reached)
+    return old
+
+
+def _in_history(reader: ObjectReader, head: str, targets: set[str]) -> set[str]:
+    """The commits in `targets` that are `head` or one of its ancestors."""
+    found: set[str] = set()
+    queued = {head}
+    stack = [head]
+    while stack and found != targets and len(queued) <= MAX_HISTORY:
+        sha = stack.pop()
+        if sha in targets:
+            found.add(sha)
+        try:
+            commit = reader.parse(sha, Commit)
+        except BudgetExceeded:
+            break
+        except GitReadError:
+            continue  # a missing parent, as in a shallow clone
+        assert isinstance(commit, Commit)
+        for parent in commit.parents:
+            parent_sha = parent.decode()
+            if parent_sha not in queued:
+                queued.add(parent_sha)
+                stack.append(parent_sha)
+    return found
 
 
 def _budget_finding(git_dir: str, label: str) -> Finding:

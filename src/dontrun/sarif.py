@@ -6,6 +6,9 @@ GitHub ranks security alerts by the rule's `security-severity` property.
 
 Code scanning only shows files from the branch it scanned. A finding that is
 only on other branches keeps its path, and its message names the branches.
+A finding only on old tags is left out of the results, since it doesn't count
+toward the verdict and GitHub would still rank it by its rule's severity.
+`run.properties.oldTagFindings` says how many were left out.
 """
 
 import hashlib
@@ -98,9 +101,12 @@ def to_sarif(findings: list[Finding], refs_scanned: list[str] | None = None) -> 
                 "rules": [_rule(rule) for rule in rules],
             }
         },
-        "results": [_result(f, rule_index) for f in findings],
+        "results": [_result(f, rule_index) for f in findings if not f.old_tags],
         "columnKind": "unicodeCodePoints",
-        "properties": {"refsScanned": refs_scanned or []},
+        "properties": {
+            "refsScanned": refs_scanned or [],
+            "oldTagFindings": sum(1 for f in findings if f.old_tags),
+        },
     }
     return json.dumps(
         {"$schema": SARIF_SCHEMA, "version": "2.1.0", "runs": [run]},

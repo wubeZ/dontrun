@@ -51,8 +51,9 @@ def scan_folder(folder: Path, limits: Limits, branches: bool = True) -> ScanResu
 
 
 def verdict(result: ScanResult) -> Verdict:
-    critical = [f for f in result.findings if f.severity is Severity.CRITICAL]
-    warnings = sum(1 for f in result.findings if f.severity is Severity.WARNING)
+    # A finding only on old tags counts as a warning at most.
+    critical = [f for f in result.findings if f.counted is Severity.CRITICAL]
+    warnings = sum(1 for f in result.findings if f.counted is Severity.WARNING)
     return Verdict(critical, warnings)
 
 

@@ -9,14 +9,19 @@ follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - Checks for Gradle and MSBuild, which IDEs run when they open a project. IntelliJ and Android Studio run Gradle scripts on sync, and Visual Studio and Rider run MSBuild targets in design-time builds. New rules: `gradle-script` for a script, or code in `buildSrc`, that decodes text into a shell or runs what it downloads, the shape of a payload seen in fake take-homes; `gradle-remote-script` for `apply from:` a URL; `gradle-wrapper-url` for a wrapper that downloads Gradle from an unusual host or runs a zip the project ships; `msbuild-command` for `<Exec>` commands and build events that decode into a shell or use a download-and-run loader; and `msbuild-inline-task` for inline C# tasks that download or decode code and run it. Builds that download a tool or decode a signing key into a file aren't reported.
+- JSON output has a `verdict` field, `critical`, `warning` or `clean`, and an `old_tags` field on each finding.
 
 ### Changed
 
 - The scan page's list of checks names Gradle and .NET projects.
+- SARIF output leaves out findings only on old tags and counts them in `oldTagFindings`.
+- `refs_scanned` lists the default branch first.
 
 ### Fixed
 
 - A download piped into a shell in a man page, such as Express's `docs/guide.1`, or in a file that isn't code under a folder such as `docs` or `man`, is a warning instead of critical. Nothing runs those files on their own. Scripts and build files in a docs folder are still critical.
+- A finding that's on no branch and only on tags that are earlier commits of the default branch no longer makes the verdict critical. It's listed under "Only on old tags" and counts toward the verdict and exit code as a warning. `dontrun https://github.com/expressjs/express` said "Don't open" because of an install script in tags from 2010, and now exits 1. A tag outside the default branch's history still counts like a branch, so a brief that points at a tag is still caught. `dontrun guard`, `dontrun hook` and the scan page follow the same verdict ([#43](https://github.com/wubeZ/dontrun/issues/43)).
+- The 200-ref limit can no longer drop the default branch, which is now scanned first.
 
 ## [0.8.0] - 2026-12-26
 

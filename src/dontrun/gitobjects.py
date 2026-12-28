@@ -320,6 +320,14 @@ def read_refs(tree: FileTree, git_dir: str) -> dict[str, str]:
     return refs
 
 
+def head_ref(tree: FileTree, git_dir: str) -> str | None:
+    """The ref HEAD names, such as refs/heads/main, or "HEAD" when it's detached."""
+    head = _text(tree, f"{git_dir}/HEAD").strip()
+    if head.startswith("ref:"):
+        return head[4:].strip() or None
+    return "HEAD" if _is_sha(head) else None
+
+
 def peel_to_commit(reader: ObjectReader, sha: str) -> str | None:
     """Follow annotated tags to a commit. None if the ref names a tree or blob."""
     for _ in range(MAX_TAG_DEPTH):
