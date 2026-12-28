@@ -1,0 +1,5 @@
+{
+  "name": "dontrun-action-selftest",
+  "private": true,
+  "scripts": { "prepare": "tsc" }
+}
