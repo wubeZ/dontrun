@@ -53,11 +53,16 @@ def scan_all(
     limits: Limits,
     branches: bool = True,
     on_ref: Callable[[int, int], None] | None = None,
+    checkout_head: bool = False,
 ) -> ScanResult:
     """Scan the tree, then each branch and tag in it.
 
     on_ref is called before each branch or tag with its number, from 1, and
     how many the repo has, so a caller can show progress.
+
+    checkout_head is for a tree that holds only `.git`, such as a fetched
+    repo. A clone checks out the default branch, so its findings are
+    reported as the files as given, without naming the branch.
     """
     findings = scan(tree)
     if not branches:
@@ -129,6 +134,10 @@ def scan_all(
                 findings.append(_budget_finding(git_dir, label))
             for f in by_tree[ref_tree.tree_id]:
                 if _key(f) in seen:
+                    continue
+                if checkout_head and name == head:
+                    seen.add(_key(f))
+                    findings.append(f)
                     continue
                 labels = on_refs.setdefault((f.severity, f.rule_id, f.path, f.message), (f, []))[1]
                 if label not in labels:

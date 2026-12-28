@@ -22,6 +22,7 @@ follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 - A download piped into a shell in a man page, such as Express's `docs/guide.1`, or in a file that isn't code under a folder such as `docs` or `man`, is a warning instead of critical. Nothing runs those files on their own. Scripts and build files in a docs folder are still critical.
 - A finding that's on no branch and only on tags that are earlier commits of the default branch no longer makes the verdict critical. It's listed under "Only on old tags" and counts toward the verdict and exit code as a warning. `dontrun https://github.com/expressjs/express` said "Don't open" because of an install script in tags from 2010, and now exits 1. A tag outside the default branch's history still counts like a branch, so a brief that points at a tag is still caught. `dontrun guard`, `dontrun hook` and the scan page follow the same verdict ([#43](https://github.com/wubeZ/dontrun/issues/43)).
 - The 200-ref limit can no longer drop the default branch, which is now scanned first.
+- A finding on the default branch of a repo URL no longer says "only on main". A clone checks that branch out, so the finding is reported like one in the files as given ([#46](https://github.com/wubeZ/dontrun/issues/46)).
 
 ## [0.8.0] - 2026-12-26
 

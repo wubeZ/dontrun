@@ -269,3 +269,25 @@ def test_ref_limit_keeps_the_default_branch(
     _, report = scan_json(url)  # type: ignore[arg-type]
 
     assert report["refs_scanned"] == ["main"]
+
+
+@pytest.mark.parametrize("extra", [[], ["--no-branches"]])
+def test_url_scan_does_not_name_the_default_branch(
+    tmp_path: Path,
+    serve: Serve,
+    scan_json: Scan,
+    capsys: pytest.CaptureFixture[str],
+    extra: list[str],
+) -> None:
+    path = make_repo(tmp_path / "repo")
+    commit_files(path, {"README.md": b"# demo\n", "package.json": PAYLOAD}, branch="main")
+    url = serve(path)
+
+    code, report = scan_json(url, *extra)  # type: ignore[arg-type]
+
+    assert code == 2
+    [finding] = report["findings"]
+    assert finding["refs"] == []
+
+    run([url, *extra])
+    assert "only on" not in capsys.readouterr().out

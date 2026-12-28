@@ -373,8 +373,9 @@ def run(argv: list[str] | None = None) -> int:
         print(f"dontrun: {safe(str(err))}", file=sys.stderr)
         return EXIT_ERROR
     with tree:
-        # A fetched repo has no working tree, only refs, so its refs are always scanned.
-        result = scan_all(tree, limits, branches=url or not args.no_branches)
+        # A fetched repo has no working tree, only refs, so its refs are always
+        # scanned, and its default branch stands in for the working tree.
+        result = scan_all(tree, limits, branches=url or not args.no_branches, checkout_head=url)
     floor = Severity.CRITICAL if args.min_severity == "critical" else Severity.WARNING
     patterns: list[str] = args.exclude
     result.findings = [
