@@ -317,6 +317,8 @@ def _check_file(path: str, data: bytes) -> Iterator[Finding]:
         found = _soften(found, None, "the file is test fixture data")
     elif _is_bundle(path, len(data), text):
         found = _soften(found, _BUNDLE_RULES, "the file is a minified bundle")
+    elif _is_doc_page(path, kind):
+        found = _soften(found, _DOC_RULES, "the file is documentation")
     yield from found
 
 
@@ -332,6 +334,22 @@ _FIXTURE_EXT = frozenset({".html", ".htm", ".json", ".yml", ".yaml", ".xml"})
 _BUNDLE_SIZE = 256 * 1024
 _BUNDLE_LINE = 500
 _BUNDLE_RULES = frozenset({"content-decode-exec", "content-bidi"})
+
+
+# Man pages, and files that aren't code in a docs folder, show install
+# commands for a reader. Nothing runs them on their own. Code and build files
+# in a docs folder keep full severity, since a docs build runs them.
+_MAN_PAGE = re.compile(r"\.[1-9][a-z]*$")
+_DOC_DIRS = frozenset({"doc", "docs", "man", "documentation"})
+_DOC_RULES = frozenset({"content-download-exec"})
+
+
+def _is_doc_page(path: str, kind: str) -> bool:
+    if kind != "other":
+        return False
+    if _MAN_PAGE.search(basename(path).lower()):
+        return True
+    return any(part.lower() in _DOC_DIRS for part in path.split("/")[:-1])
 
 
 def _is_fixture_data(path: str) -> bool:

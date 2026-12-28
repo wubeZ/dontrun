@@ -6,6 +6,10 @@ follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- A download piped into a shell in a man page, such as Express's `docs/guide.1`, or in a file that isn't code under a folder such as `docs` or `man`, is a warning instead of critical. Nothing runs those files on their own. Scripts and build files in a docs folder are still critical.
+
 ## [0.8.0] - 2026-12-26
 
 ### Added

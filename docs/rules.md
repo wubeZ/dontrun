@@ -506,7 +506,7 @@ What to do: Check that the service needs it. Remove it from anything that only b
 
 A download piped into a shell or interpreter. Severity: critical or warning.
 
-Piping curl or wget into a shell runs whatever the server sends, and the server can send you something else than it sends a reviewer. It's critical when the URL is plain HTTP, a raw IP address, a shady service or a known indicator, and a warning otherwise, since installers do this legitimately. Comment lines, HTML pages, files under `.github/` and `action.yml` files are skipped. A comment or a page doesn't run, and workflows run on CI runners, not on your machine. It's a warning in an HTML, JSON, YAML or XML file under a test fixture folder such as `fixtures`, `testdata` or `test-pages`.
+Piping curl or wget into a shell runs whatever the server sends, and the server can send you something else than it sends a reviewer. It's critical when the URL is plain HTTP, a raw IP address, a shady service or a known indicator, and a warning otherwise, since installers do this legitimately. Comment lines, HTML pages, files under `.github/` and `action.yml` files are skipped. A comment or a page doesn't run, and workflows run on CI runners, not on your machine. It's a warning in a man page such as `guide.1`, and in a file that isn't code under a folder such as `docs` or `man`, since nothing runs those on its own. Code and build files there keep full severity. It's a warning in an HTML, JSON, YAML or XML file under a test fixture folder such as `fixtures`, `testdata` or `test-pages`.
 
 What to do: Read what the URL serves without running it, or remove the line.
 

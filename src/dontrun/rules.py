@@ -519,7 +519,9 @@ _RULES: tuple[Rule, ...] = (
         "HTTP, a raw IP address, a shady service or a known indicator, and a warning otherwise, "
         "since installers do this legitimately. Comment lines, HTML pages, files under `.github/` "
         "and `action.yml` files are skipped. A comment or a page doesn't run, and workflows run "
-        "on CI runners, not on your machine." + _FIXTURE,
+        "on CI runners, not on your machine. It's a warning in a man page such as `guide.1`, and "
+        "in a file that isn't code under a folder such as `docs` or `man`, since nothing runs "
+        "those on its own. Code and build files there keep full severity." + _FIXTURE,
         "Read what the URL serves without running it, or remove the line.",
     ),
     Rule(
