@@ -33,6 +33,17 @@ A finding that's on no branch and only on tags that are earlier commits of the d
 
 A repo URL is fetched over HTTPS into memory: every branch and tag, up to 200, with nothing checked out or written to disk. That way you can check a link before you clone it. It works with any host that serves git over HTTPS, such as GitHub, GitLab, Bitbucket, Codeberg, Gitea and Forgejo. A link to a page of the repo, such as `.../tree/main` or `.../-/blob/main/package.json`, scans the whole repo. A clone checks out the default branch, so its findings are reported like files in a folder, without a branch name. `--no-branches` fetches only the default branch. `--max-file-size` and `--max-total-size` apply to the fetch as they do to a zip. dontrun fetches only public repos over `https://`. It sends no credentials and reads no git config. For a private repo, download a zip and scan that.
 
+## Comparing two commits
+
+`dontrun diff BASE HEAD` reports only the findings that HEAD adds compared with BASE, such as what a branch adds to `main`. It reads both commits from `.git`, the way it reads branches, and doesn't look at the working tree. `--repo PATH` names the folder that holds `.git`.
+
+```sh
+dontrun diff main my-branch
+dontrun diff HEAD^1 HEAD --repo path/to/clone   # a merge commit against its base
+```
+
+A revision is a commit SHA-1, `HEAD`, or a branch or tag name, followed by any number of `^` or `^N` parent steps. Two findings match when they have the same severity, rule, path, message and snippet, so a finding that only moved to another line isn't new. The exit code counts only the new findings: 0 for none, 1 for warnings, 2 for critical, and 3 when dontrun couldn't compare. `--json`, `--sarif`, `--min-severity` and `--exclude` work as they do for a scan. `--github` prints GitHub Actions annotations and writes a job summary and step outputs, and `--sarif-file FILE` also writes SARIF.
+
 ## JSON
 
 `--json` output has a `schema_version`, and [schema.json](schema.json) describes it. `verdict` is `critical`, `warning` or `clean`, the word for the exit code. Each finding's `old_tags` is true when it's only on old tags. `summary` counts every finding listed, old tags included.

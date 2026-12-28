@@ -14,9 +14,11 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import NoReturn
 
-from dontrun import __version__, agent, remote
+from dontrun import __version__, agent, github, remote
 from dontrun import demo as demo_module
+from dontrun import diff as diff_module
 from dontrun import harden as harden_module
+from dontrun.finding import Finding
 from dontrun.report import exit_code, safe, to_json, to_text
 from dontrun.rules import RULES, Severity, rule_text
 from dontrun.sarif import to_sarif
@@ -58,19 +60,7 @@ def _build_parser() -> argparse.ArgumentParser:
         help="scan only the files as given, not every branch and tag in .git; for a URL, "
         "fetch and scan only the default branch",
     )
-    parser.add_argument(
-        "--min-severity",
-        choices=["warning", "critical"],
-        default="warning",
-        help="hide findings below this severity; the exit code follows what's shown",
-    )
-    parser.add_argument(
-        "--exclude",
-        action="append",
-        default=[],
-        metavar="GLOB",
-        help="hide findings in paths matching GLOB, such as 'tests/*' (repeatable)",
-    )
+    _add_filters(parser)
     parser.add_argument("--version", action="version", version=f"dontrun {__version__}")
     zips = parser.add_argument_group("limits")
     zips.add_argument(
@@ -130,6 +120,75 @@ def demo(argv: list[str]) -> int:
     with ZipTree(demo_module.build_zip(), limits, label=demo_module.LABEL) as tree:
         result = scan_all(tree, limits)
     return _report(demo_module.LABEL, result, args.format)
+
+
+def diff(argv: list[str]) -> int:
+    """Report the findings that HEAD adds compared with BASE."""
+    parser = _Parser(
+        prog="dontrun diff",
+        description="Report only the findings that HEAD adds compared with BASE, such as "
+        "what a pull request adds to its base branch. Both commits are read from .git; "
+        "nothing is checked out and git never runs.",
+        epilog="A revision is a commit SHA-1, HEAD, or a branch or tag name, followed by "
+        "any number of ^ or ^N parent steps. Example: dontrun diff HEAD^1 HEAD, on the "
+        "merge commit GitHub checks out for a pull request. Exit codes: 0 nothing new, "
+        "1 new warnings, 2 new critical findings, 3 couldn't compare.",
+    )
+    parser.add_argument("base", help="the commit to compare with, such as HEAD^1 or main")
+    parser.add_argument("head", help="the commit whose new findings to report, such as HEAD")
+    parser.add_argument(
+        "--repo", default=".", metavar="PATH", help="the folder that holds .git (default: .)"
+    )
+    _add_format(parser, github_output=True)
+    parser.add_argument(
+        "--sarif-file",
+        metavar="FILE",
+        help="also write SARIF 2.1.0 to FILE, for GitHub code scanning",
+    )
+    _add_filters(parser)
+    args = parser.parse_args(argv)
+    limits = Limits()
+    try:
+        with open_tree(Path(args.repo), limits) as tree:
+            result = diff_module.diff(tree, args.base, args.head, limits)
+    except NotScannable as err:
+        print(f"dontrun: {safe(str(err))}", file=sys.stderr)
+        return EXIT_ERROR
+    findings = _filter(result.findings, args)
+    if args.sarif_file:
+        Path(args.sarif_file).write_text(to_sarif(findings) + "\n", encoding="utf-8")
+    if args.format == "json":
+        print(to_json(f"{args.base}..{args.head}", findings))
+    elif args.format == "sarif":
+        print(to_sarif(findings))
+    elif args.format == "github":
+        sys.stdout.write(github.annotations(findings))
+        for variable, text in (
+            ("GITHUB_STEP_SUMMARY", github.summary(findings, result.base)),
+            ("GITHUB_OUTPUT", github.outputs(findings)),
+        ):
+            if os.environ.get(variable):
+                with Path(os.environ[variable]).open("a", encoding="utf-8") as out:
+                    out.write(text)
+    else:
+        color = sys.stdout.isatty() and "NO_COLOR" not in os.environ
+        print(_diff_text(args.base, args.head, findings, color))
+    return exit_code(findings)
+
+
+def _diff_text(base: str, head: str, findings: list[Finding], color: bool) -> str:
+    if not findings:
+        return f"{safe(head)} adds nothing that runs on its own compared with {safe(base)}."
+    report = to_text(head, findings, color=color)
+    # Keep the findings and replace the scan's summary line with one about the diff.
+    body = report.rsplit("\n", 1)[0]
+    critical = sum(1 for f in findings if f.severity is Severity.CRITICAL)
+    warnings = len(findings) - critical
+    return (
+        f"{body}\n{safe(head)} adds {critical} critical "
+        f"finding{'s' if critical != 1 else ''} and {warnings} "
+        f"warning{'s' if warnings != 1 else ''} compared with {safe(base)}."
+    )
 
 
 def harden(argv: list[str]) -> int:
@@ -310,7 +369,33 @@ def hook(argv: list[str]) -> int:
     return reply.code
 
 
-def _add_format(parser: argparse.ArgumentParser) -> None:
+def _add_filters(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--min-severity",
+        choices=["warning", "critical"],
+        default="warning",
+        help="hide findings below this severity; the exit code follows what's shown",
+    )
+    parser.add_argument(
+        "--exclude",
+        action="append",
+        default=[],
+        metavar="GLOB",
+        help="hide findings in paths matching GLOB, such as 'tests/*' (repeatable)",
+    )
+
+
+def _filter(findings: list[Finding], args: argparse.Namespace) -> list[Finding]:
+    floor = Severity.CRITICAL if args.min_severity == "critical" else Severity.WARNING
+    patterns: list[str] = args.exclude
+    return [
+        f
+        for f in findings
+        if f.severity >= floor and not any(fnmatch.fnmatchcase(f.path, p) for p in patterns)
+    ]
+
+
+def _add_format(parser: argparse.ArgumentParser, github_output: bool = False) -> None:
     formats = parser.add_mutually_exclusive_group()
     formats.add_argument(
         "--json",
@@ -326,6 +411,15 @@ def _add_format(parser: argparse.ArgumentParser) -> None:
         dest="format",
         help="print SARIF 2.1.0, for GitHub code scanning",
     )
+    if github_output:
+        formats.add_argument(
+            "--github",
+            action="store_const",
+            const="github",
+            dest="format",
+            help="print GitHub Actions annotations, and write a job summary and step "
+            "outputs to the files GITHUB_STEP_SUMMARY and GITHUB_OUTPUT name",
+        )
     parser.set_defaults(format="text")
 
 
@@ -342,12 +436,14 @@ def _report(label: str, result: ScanResult, output: str) -> int:
 
 def run(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
-    # `explain`, `demo`, `harden`, `guard` and `hook` are words, not flags, so a
+    # `explain`, `demo`, `diff`, `harden`, `guard` and `hook` are words, not flags, so a
     # folder with one of those names needs a path such as ./explain.
     if argv[:1] == ["explain"]:
         return explain(argv[1:])
     if argv[:1] == ["demo"]:
         return demo(argv[1:])
+    if argv[:1] == ["diff"]:
+        return diff(argv[1:])
     if argv[:1] == ["harden"]:
         return harden(argv[1:])
     if argv[:1] == ["guard"]:
@@ -376,13 +472,7 @@ def run(argv: list[str] | None = None) -> int:
         # A fetched repo has no working tree, only refs, so its refs are always
         # scanned, and its default branch stands in for the working tree.
         result = scan_all(tree, limits, branches=url or not args.no_branches, checkout_head=url)
-    floor = Severity.CRITICAL if args.min_severity == "critical" else Severity.WARNING
-    patterns: list[str] = args.exclude
-    result.findings = [
-        f
-        for f in result.findings
-        if f.severity >= floor and not any(fnmatch.fnmatchcase(f.path, p) for p in patterns)
-    ]
+    result.findings = _filter(result.findings, args)
     return _report(tree.label if url else target, result, args.format)
 
 

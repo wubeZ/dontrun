@@ -10,6 +10,7 @@ follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 - Checks for Gradle and MSBuild, which IDEs run when they open a project. IntelliJ and Android Studio run Gradle scripts on sync, and Visual Studio and Rider run MSBuild targets in design-time builds. New rules: `gradle-script` for a script, or code in `buildSrc`, that decodes text into a shell or runs what it downloads, the shape of a payload seen in fake take-homes; `gradle-remote-script` for `apply from:` a URL; `gradle-wrapper-url` for a wrapper that downloads Gradle from an unusual host or runs a zip the project ships; `msbuild-command` for `<Exec>` commands and build events that decode into a shell or use a download-and-run loader; and `msbuild-inline-task` for inline C# tasks that download or decode code and run it. Builds that download a tool or decode a signing key into a file aren't reported.
 - JSON output has a `verdict` field, `critical`, `warning` or `clean`, and an `old_tags` field on each finding.
+- `dontrun diff BASE HEAD`, which reports the findings HEAD adds compared with BASE, read from `.git` without a checkout. `--github` prints GitHub Actions annotations and writes a job summary and step outputs, and `--sarif-file` also writes SARIF.
 
 ### Changed
 
