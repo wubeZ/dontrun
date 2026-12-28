@@ -18,6 +18,9 @@ jobs:
   scan:
     name: dontrun on this pull request
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
     steps:
       # $/ is this repo at the commit that's running, the pull request's merge
       # commit, so the action under test is the pull request's own. It needs
@@ -25,6 +28,7 @@ jobs:
       - id: dontrun
         uses: $/
         with:
+          sarif: true
           # The tests hold hostile samples on purpose.
           exclude: |
             tests/*
