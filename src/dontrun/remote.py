@@ -229,9 +229,20 @@ def fetch(url: str, limits: Limits, all_refs: bool = True) -> MemTree:
         files[f".git/objects/pack/pack-{name}.pack"] = bytes(pack)
         files[f".git/objects/pack/pack-{name}.idx"] = idx
 
-    files[".git/packed-refs"] = "".join(f"{sha} {name}\n" for name, sha in chosen).encode()
     symrefs = cast(dict[bytes, bytes], result.symrefs or {})
-    head = symrefs.get(b"HEAD", b"refs/heads/main").decode("utf-8", "replace")
+    head_ref = symrefs.get(b"HEAD")
+    head = head_ref.decode("utf-8", "replace") if head_ref is not None else "refs/heads/main"
+    refs = cast(dict[bytes, bytes], result.refs or {})
+    head_sha = refs.get(b"HEAD")
+    if (
+        head_ref is not None
+        and not all_refs
+        and chosen
+        and head_sha is not None
+        and chosen[0][1] == head_sha.decode("ascii", "replace")
+    ):
+        chosen = [(head, chosen[0][1])]
+    files[".git/packed-refs"] = "".join(f"{sha} {name}\n" for name, sha in chosen).encode()
     files[".git/HEAD"] = f"ref: {head}\n".encode()
 
     tree = MemTree(clean, limits, files)

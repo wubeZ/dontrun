@@ -7,14 +7,14 @@ these tests, so they allow "http" in remote.SCHEMES.
 
 import os
 import threading
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 from typing import Any
 from wsgiref.simple_server import WSGIRequestHandler, WSGIServer, make_server
 
 import pytest
 from conftest import Scan, commit_files, rules
-from dulwich.objects import Tag
+from dulwich.objects import ObjectID, Tag
 from dulwich.refs import Ref
 from dulwich.repo import Repo
 from dulwich.server import DictBackend
@@ -291,3 +291,90 @@ def test_url_scan_does_not_name_the_default_branch(
 
     run([url, *extra])
     assert "only on" not in capsys.readouterr().out
+
+
+def test_no_branches_uses_default_branch_name_when_another_branch_shares_head(
+    tmp_path: Path, serve: Serve, scan_json: Scan, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = tmp_path / "repo"
+    Repo.init(str(path), mkdir=True).close()
+    main = commit_files(path, {"package.json": PAYLOAD}, branch="main")
+    repo = Repo(str(path))
+    # "alpha" sorts before "main" and points to the same commit as HEAD.
+    repo.refs[Ref(b"refs/heads/alpha")] = main
+    repo.refs.set_symbolic_ref(Ref(b"HEAD"), Ref(b"refs/heads/main"))
+    repo.close()
+    url = serve(path)
+
+    code, report = scan_json(url, "--no-branches")  # type: ignore[arg-type]
+
+    assert code == 2
+    assert report["refs_scanned"] == ["main"]
+    [finding] = report["findings"]
+    assert finding["refs"] == []
+
+    run([url, "--no-branches"])
+    assert "only on" not in capsys.readouterr().out
+
+
+def test_no_branches_does_not_rename_when_head_sha_matches_no_ref(
+    tmp_path: Path, serve: Serve, scan_json: Scan, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "repo"
+    Repo.init(str(path), mkdir=True).close()
+    commit_files(path, {"package.json": PAYLOAD}, branch="feature")
+    repo = Repo(str(path))
+    repo.refs.set_symbolic_ref(Ref(b"HEAD"), Ref(b"refs/heads/main"))
+    repo.close()
+    url = serve(path)
+
+    # Simulate a server that advertises HEAD pointing at a sha no ref has,
+    # alongside symref=HEAD:refs/heads/main.
+    unmatched_sha = ObjectID(b"0" * 40)
+    orig_fetch_pack = remote.Urllib3HttpGitClient.fetch_pack
+
+    def fake_fetch_pack(
+        self: remote.Urllib3HttpGitClient,
+        path_arg: str,
+        determine_wants: Any,
+        *args: Any,
+        **kwargs: Any,
+    ) -> Any:
+        def wrapped_wants(refs: Mapping[Ref, ObjectID], depth: int | None = None) -> list[ObjectID]:
+            patched = dict(refs)
+            patched[Ref(b"HEAD")] = unmatched_sha
+            return determine_wants(patched, depth)
+
+        res = orig_fetch_pack(self, path_arg, wrapped_wants, *args, **kwargs)
+        res.refs = dict(res.refs or {})
+        res.refs[Ref(b"HEAD")] = unmatched_sha
+        res.symrefs = dict(res.symrefs or {})
+        res.symrefs[Ref(b"HEAD")] = Ref(b"refs/heads/main")
+        return res
+
+    monkeypatch.setattr(remote.Urllib3HttpGitClient, "fetch_pack", fake_fetch_pack)
+
+    code, report = scan_json(url, "--no-branches")  # type: ignore[arg-type]
+
+    assert code == 2
+    assert report["refs_scanned"] == ["feature"]
+    [finding] = report["findings"]
+    assert finding["refs"] == ["feature"]
+
+
+def test_no_branches_keeps_ref_label_when_head_symref_is_missing(
+    tmp_path: Path, serve: Serve, scan_json: Scan
+) -> None:
+    path = tmp_path / "repo"
+    Repo.init(str(path), mkdir=True).close()
+    sha = commit_files(path, {"package.json": PAYLOAD}, branch="alpha")
+    # Detached HEAD means the server advertises no HEAD symref.
+    (path / ".git" / "HEAD").write_bytes(sha + b"\n")
+    url = serve(path)
+
+    code, report = scan_json(url, "--no-branches")  # type: ignore[arg-type]
+
+    assert code == 2
+    assert report["refs_scanned"] == ["alpha"]
+    [finding] = report["findings"]
+    assert finding["refs"] == ["alpha"]
