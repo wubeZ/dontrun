@@ -52,7 +52,7 @@ jobs:
   dontrun:
     runs-on: ubuntu-latest
     steps:
-      - uses: wubeZ/dontrun@<commit SHA of a release tag> # v0.9.0
+      - uses: wubeZ/dontrun@661449d7a1060f7f26158ba3aeafa1968201a134 # v0.9.0
 ```
 
 The check fails on a new critical finding. [docs/action.md](https://github.com/wubeZ/dontrun/blob/main/docs/action.md) lists the inputs, covers code scanning and pull requests from forks, and explains what the action compares.
