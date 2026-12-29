@@ -6,6 +6,8 @@ follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-29
+
 ### Added
 
 - Checks for Gradle and MSBuild, which IDEs run when they open a project. IntelliJ and Android Studio run Gradle scripts on sync, and Visual Studio and Rider run MSBuild targets in design-time builds. New rules: `gradle-script` for a script, or code in `buildSrc`, that decodes text into a shell or runs what it downloads, the shape of a payload seen in fake take-homes; `gradle-remote-script` for `apply from:` a URL; `gradle-wrapper-url` for a wrapper that downloads Gradle from an unusual host or runs a zip the project ships; `msbuild-command` for `<Exec>` commands and build events that decode into a shell or use a download-and-run loader; and `msbuild-inline-task` for inline C# tasks that download or decode code and run it. Builds that download a tool or decode a signing key into a file aren't reported.
@@ -25,6 +27,7 @@ follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 - A finding that's on no branch and only on tags that are earlier commits of the default branch no longer makes the verdict critical. It's listed under "Only on old tags" and counts toward the verdict and exit code as a warning. `dontrun https://github.com/expressjs/express` said "Don't open" because of an install script in tags from 2010, and now exits 1. A tag outside the default branch's history still counts like a branch, so a brief that points at a tag is still caught. `dontrun guard`, `dontrun hook` and the scan page follow the same verdict ([#43](https://github.com/wubeZ/dontrun/issues/43)).
 - The 200-ref limit can no longer drop the default branch, which is now scanned first.
 - A finding on the default branch of a repo URL no longer says "only on main". A clone checks that branch out, so the finding is reported like one in the files as given ([#46](https://github.com/wubeZ/dontrun/issues/46)).
+- With `--no-branches`, a branch that sorts before the default branch and is on the same commit, such as `alpha` next to `main`, is no longer scanned in its place, so its findings don't say "only on alpha". Thanks to @DankOMaster.
 
 ## [0.8.0] - 2026-12-26
 
@@ -187,7 +190,8 @@ follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 - Not yet tested against a large set of real malicious repos. Detection is
   only as good as the rules in `docs/rules.md`.
 
-[Unreleased]: https://github.com/wubeZ/dontrun/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/wubeZ/dontrun/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/wubeZ/dontrun/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/wubeZ/dontrun/compare/v0.7.2...v0.8.0
 [0.7.2]: https://github.com/wubeZ/dontrun/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/wubeZ/dontrun/compare/v0.7.0...v0.7.1
