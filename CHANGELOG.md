@@ -6,6 +6,14 @@ follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Checks for Maven. IntelliJ imports a Maven project on open with the Maven its wrapper names, and Maven runs plugins such as exec and antrun on `mvn compile` or `mvn package`. New rules: `maven-plugin-command` for a plugin in `pom.xml` that decodes text into a shell, opens a reverse shell or runs what it downloads; `maven-wrapper-url` for a wrapper that downloads Maven or its jar from an unusual host; and `maven-config` for `.mvn/jvm.config` or `.mvn/maven.config` options that load a jar the project ships or run a command. Plugins that download a tool or run a script the project ships aren't reported.
+
+### Changed
+
+- The scan page's list of checks names Maven projects.
+
 ## [0.9.0] - 2026-12-29
 
 ### Added

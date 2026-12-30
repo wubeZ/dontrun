@@ -498,6 +498,30 @@ A Gradle wrapper that downloads Gradle from somewhere unusual. Severity: critica
 
 What to do: Set `distributionUrl` to a release from services.gradle.org before you open the project in an IDE or run gradlew.
 
+### `maven-plugin-command`
+
+A Maven plugin that decodes text into a shell or runs what it downloads. Severity: critical.
+
+Maven runs plugins such as exec, antrun and GMavenPlus when the project builds, for example with `mvn compile`, `mvn test` or `mvn package`. It's reported for a decode piped into a shell, a reverse shell, a download-and-run loader, Groovy that runs what a URL returns, and URLs with a raw public IP address. Plugins that download a tool into a file or run a script the project ships aren't reported.
+
+What to do: Don't build the project. Read the plugin's configuration in `pom.xml` and remove the command.
+
+### `maven-wrapper-url`
+
+A Maven wrapper that downloads Maven from somewhere unusual. Severity: critical or warning.
+
+`.mvn/wrapper/maven-wrapper.properties` names the Maven distribution and wrapper jar that `./mvnw` downloads and runs, and IntelliJ uses the wrapper's Maven to import the project when it opens. A warning when either comes from a host other than Maven Central, Apache or a common mirror. Critical when it's plain HTTP, a raw public IP address, or a file the project ships.
+
+What to do: Set `distributionUrl` to a release from repo.maven.apache.org before you open the project in an IDE or run mvnw.
+
+### `maven-config`
+
+Maven options that load a jar the project ships or run a command. Severity: critical or warning.
+
+Maven reads `.mvn/jvm.config` and `.mvn/maven.config` every time it runs, including through mvnw. A warning for a `-javaagent`, `-agentpath` or `maven.ext.class.path` jar the project ships, since its code runs with every build. Some projects ship a Lombok or build extension jar this way. Critical when an option decodes text into a shell or downloads and runs something.
+
+What to do: Read what the jar does, or remove the option, before you run Maven.
+
 ### `msbuild-command`
 
 An MSBuild command that decodes text into a shell or downloads and runs something. Severity: critical.

@@ -513,6 +513,38 @@ _RULES: tuple[Rule, ...] = (
         "project in an IDE or run gradlew.",
     ),
     Rule(
+        "maven-plugin-command", "Build tools", C,
+        "A Maven plugin that decodes text into a shell or runs what it downloads",
+        "Maven runs plugins such as exec, antrun and GMavenPlus when the project builds, "
+        "for example with `mvn compile`, `mvn test` or `mvn package`. It's reported for a "
+        "decode piped into a shell, a reverse shell, a download-and-run loader, Groovy that "
+        "runs what a URL returns, and URLs with a raw public IP address. Plugins that "
+        "download a tool into a file or run a script the project ships aren't reported.",
+        "Don't build the project. Read the plugin's configuration in `pom.xml` and remove "
+        "the command.",
+    ),
+    Rule(
+        "maven-wrapper-url", "Build tools", CW,
+        "A Maven wrapper that downloads Maven from somewhere unusual",
+        "`.mvn/wrapper/maven-wrapper.properties` names the Maven distribution and wrapper jar "
+        "that `./mvnw` downloads and runs, and IntelliJ uses the wrapper's Maven to import "
+        "the project when it opens. A warning when either comes from a host other than Maven "
+        "Central, Apache or a common mirror. Critical when it's plain HTTP, a raw public IP "
+        "address, or a file the project ships.",
+        "Set `distributionUrl` to a release from repo.maven.apache.org before you open the "
+        "project in an IDE or run mvnw.",
+    ),
+    Rule(
+        "maven-config", "Build tools", CW,
+        "Maven options that load a jar the project ships or run a command",
+        "Maven reads `.mvn/jvm.config` and `.mvn/maven.config` every time it runs, including "
+        "through mvnw. A warning for a `-javaagent`, `-agentpath` or `maven.ext.class.path` "
+        "jar the project ships, since its code runs with every build. Some projects ship a "
+        "Lombok or build extension jar this way. Critical when an option decodes text into a "
+        "shell or downloads and runs something.",
+        "Read what the jar does, or remove the option, before you run Maven.",
+    ),
+    Rule(
         "msbuild-command", "Build tools", C,
         "An MSBuild command that decodes text into a shell or downloads and runs something",
         "MSBuild runs `<Exec>` commands and pre- and post-build events when the project "
