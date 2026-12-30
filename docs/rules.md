@@ -538,6 +538,46 @@ An inline MSBuild task that downloads or decodes code and runs it. Severity: cri
 
 What to do: Don't build the project. Read the task's code before you open the solution.
 
+### `ruby-gemfile`
+
+A Gemfile or gemspec that decodes text and runs it or runs what it downloads. Severity: critical.
+
+Bundler runs the Gemfile, the gemspecs it names and files it loads with `eval_gemfile` as Ruby on `bundle install`, and Ruby LSP runs `bundle install` when VS Code opens the project. It's reported for Ruby that decodes base64 or hex, or downloads text, and passes it to `eval`, `system`, backticks or a similar call, and for a decode piped into a shell. A gemspec that runs `git ls-files` isn't.
+
+What to do: Don't open the project in an editor with Ruby LSP or run bundle install. Read the file and remove the code.
+
+### `ruby-rakefile`
+
+A Rakefile that decodes text and runs it or runs what it downloads. Severity: critical.
+
+rake runs the Rakefile and `.rake` files as Ruby whenever you run a task, such as `rake test`. It's reported for the same shapes as `ruby-gemfile`. Tasks that download a file and unpack it aren't.
+
+What to do: Don't run rake. Read the file and remove the code.
+
+### `bundler-plugin`
+
+A Bundler plugin in the Gemfile. Severity: warning.
+
+Bundler installs the plugins a Gemfile names on `bundle install` and runs their code, and Ruby LSP runs `bundle install` when VS Code opens the project.
+
+What to do: Read the plugin's code, or remove the `plugin` line, before you open the project.
+
+### `composer-script`
+
+A script Composer runs on composer install. Severity: critical or warning.
+
+Composer runs the root `composer.json` scripts for install, update and autoload events on `composer install`, following `@name` calls to other scripts. Critical when a command fetches, decodes or spawns something. Framework commands such as `@php artisan package:discover` or Symfony's auto-scripts aren't reported, since they run the project's PHP, which dontrun reads. Other commands are a warning.
+
+What to do: Install with `composer install --no-scripts`, or read the script first.
+
+### `composer-plugin`
+
+A Composer plugin the project ships and allows. Severity: warning.
+
+A `path` repository in `composer.json` that holds a `composer-plugin` package the project requires and allows in `allow-plugins`. Composer loads the plugin on `composer install` and runs its code.
+
+What to do: Install with `composer install --no-plugins`, or read the plugin's code first.
+
 ## Shell and containers
 
 ### `direnv-envrc`

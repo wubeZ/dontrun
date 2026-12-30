@@ -564,6 +564,50 @@ _RULES: tuple[Rule, ...] = (
         "known tool aren't.",
         "Don't build the project. Read the task's code before you open the solution.",
     ),
+    Rule(
+        "ruby-gemfile", "Build tools", C,
+        "A Gemfile or gemspec that decodes text and runs it or runs what it downloads",
+        "Bundler runs the Gemfile, the gemspecs it names and files it loads with "
+        "`eval_gemfile` as Ruby on `bundle install`, and Ruby LSP runs `bundle install` when "
+        "VS Code opens the project. It's reported for Ruby that decodes base64 or hex, or "
+        "downloads text, and passes it to `eval`, `system`, backticks or a similar call, and "
+        "for a decode piped into a shell. A gemspec that runs `git ls-files` isn't.",
+        "Don't open the project in an editor with Ruby LSP or run bundle install. Read the "
+        "file and remove the code.",
+    ),
+    Rule(
+        "ruby-rakefile", "Build tools", C,
+        "A Rakefile that decodes text and runs it or runs what it downloads",
+        "rake runs the Rakefile and `.rake` files as Ruby whenever you run a task, such as "
+        "`rake test`. It's reported for the same shapes as `ruby-gemfile`. Tasks that "
+        "download a file and unpack it aren't.",
+        "Don't run rake. Read the file and remove the code.",
+    ),
+    Rule(
+        "bundler-plugin", "Build tools", W,
+        "A Bundler plugin in the Gemfile",
+        "Bundler installs the plugins a Gemfile names on `bundle install` and runs their "
+        "code, and Ruby LSP runs `bundle install` when VS Code opens the project.",
+        "Read the plugin's code, or remove the `plugin` line, before you open the project.",
+    ),
+    Rule(
+        "composer-script", "Build tools", CW,
+        "A script Composer runs on composer install",
+        "Composer runs the root `composer.json` scripts for install, update and autoload "
+        "events on `composer install`, following `@name` calls to other scripts. Critical "
+        "when a command fetches, decodes or spawns something. Framework commands such as "
+        "`@php artisan package:discover` or Symfony's auto-scripts aren't reported, since "
+        "they run the project's PHP, which dontrun reads. Other commands are a warning.",
+        "Install with `composer install --no-scripts`, or read the script first.",
+    ),
+    Rule(
+        "composer-plugin", "Build tools", W,
+        "A Composer plugin the project ships and allows",
+        "A `path` repository in `composer.json` that holds a `composer-plugin` package the "
+        "project requires and allows in `allow-plugins`. Composer loads the plugin on "
+        "`composer install` and runs its code.",
+        "Install with `composer install --no-plugins`, or read the plugin's code first.",
+    ),
     # ---- shell and containers
     Rule(
         "direnv-envrc", "Shell and containers", CW,
