@@ -1,6 +1,7 @@
 """Build tools that run project code: Rust build scripts and proc macros, Cargo
 config programs, go:generate lines, Makefile `$(shell ...)`, Gradle scripts and
-its wrapper, and MSBuild commands and inline tasks.
+its wrapper, Maven plugins, wrapper and `.mvn` config, and MSBuild commands and
+inline tasks.
 
 rust-analyzer runs `cargo metadata` and `cargo check` when an editor opens a
 Rust folder. That builds and runs build scripts, loads proc macros and runs a
@@ -8,10 +9,12 @@ Rust folder. That builds and runs build scripts, loads proc macros and runs a
 it reads the Makefile, before any target, so even `make -n` or `make help`
 runs it, and editor extensions run `make -n` to list targets. IntelliJ and
 Android Studio run a Gradle project's scripts when they sync it on open, with
-the Gradle the wrapper downloads. Visual Studio and Rider run MSBuild targets in
+the Gradle the wrapper downloads. IntelliJ imports a Maven project on open with
+the Maven its wrapper names, and Maven runs plugins such as exec and antrun on
+`mvn compile` or `mvn package`. Visual Studio and Rider run MSBuild targets in
 design-time builds when they load a project.
 
-Gradle and MSBuild files often download a tool or decode a signing key into a
+Gradle, Maven and MSBuild files often download a tool or decode a signing key into a
 file, so only decoded text piped into a shell and similar loader shapes count.
 """
 
@@ -80,6 +83,12 @@ def check(tree: FileTree) -> Iterator[Finding]:
             findings = _gradle_script(tree, path)
         elif name == "gradle-wrapper.properties":
             findings = _gradle_wrapper(tree, path)
+        elif name == "pom.xml":
+            findings = _maven_pom(tree, path)
+        elif name == "maven-wrapper.properties":
+            findings = _maven_wrapper(tree, path)
+        elif name in ("jvm.config", "maven.config") and parent(path).endswith(".mvn/"):
+            findings = _maven_config(tree, path)
         elif name.lower().endswith(_MSBUILD_EXT):
             findings = _msbuild(tree, path)
         else:
@@ -323,7 +332,7 @@ def _logical_lines(text: str) -> Iterator[tuple[int, str]]:
         yield start, " ".join(parts)
 
 
-# ---- Gradle and MSBuild
+# ---- Gradle, Maven and MSBuild
 
 # Decoded text piped into a shell, a reverse shell, and Windows loaders. A
 # build that decodes a keystore into a file or downloads a tool doesn't match.
@@ -429,18 +438,65 @@ _GRADLE_HOSTS = frozenset(
         "cache-redirector.jetbrains.com",
     }
 )  # fmt: skip
-_DISTRIBUTION_URL = re.compile(r"^\s*distributionUrl\s*[=:]\s*(.+?)\s*$")
+_WRAPPER_URL = re.compile(r"^\s*(distributionUrl|wrapperUrl)\s*[=:]\s*(.+?)\s*$")
 
 
 def _gradle_wrapper(tree: FileTree, path: str) -> Iterator[Finding]:
+    return _wrapper(
+        tree,
+        path,
+        "gradle-wrapper-url",
+        {"distributionUrl": "a Gradle distribution"},
+        _GRADLE_HOSTS,
+        "the Gradle wrapper",
+        "IDEs use it to sync the project when it opens",
+    )
+
+
+# Maven Central, Apache's download hosts, Google's Maven Central mirror and
+# other common mirrors.
+_MAVEN_HOSTS = frozenset(
+    {
+        "repo.maven.apache.org", "repo1.maven.org", "insecure.repo1.maven.org",
+        "repository.apache.org", "archive.apache.org", "dlcdn.apache.org",
+        "downloads.apache.org", "maven.aliyun.com", "mirrors.aliyun.com",
+        "mirrors.cloud.tencent.com", "mirrors.tencent.com", "repo.huaweicloud.com",
+        "mirrors.huaweicloud.com", "cache-redirector.jetbrains.com",
+        "maven-central.storage-download.googleapis.com",
+    }
+)  # fmt: skip
+
+
+def _maven_wrapper(tree: FileTree, path: str) -> Iterator[Finding]:
+    return _wrapper(
+        tree,
+        path,
+        "maven-wrapper-url",
+        {"distributionUrl": "a Maven distribution", "wrapperUrl": "the wrapper jar"},
+        _MAVEN_HOSTS,
+        "the Maven wrapper",
+        "IntelliJ uses it to import the project when it opens",
+    )
+
+
+def _wrapper(
+    tree: FileTree,
+    path: str,
+    rule: str,
+    keys: dict[str, str],
+    hosts: frozenset[str],
+    tool: str,
+    on_open: str,
+) -> Iterator[Finding]:
     text = read_text(tree, path)
     if text is None:
         return
     for number, raw in enumerate(text.splitlines(), start=1):
-        m = _DISTRIBUTION_URL.match(raw)
-        if m is None:
+        m = _WRAPPER_URL.match(raw)
+        if m is None or m.group(1) not in keys:
             continue
-        url = m.group(1).replace("\\:", ":").replace("\\=", "=")
+        what = keys[m.group(1)]
+        url = m.group(2).replace("\\:", ":").replace("\\=", "=")
         scheme, sep, rest = url.partition("://")
         if not sep:
             # A relative URL is resolved against the properties file's folder.
@@ -448,29 +504,113 @@ def _gradle_wrapper(tree: FileTree, path: str) -> Iterator[Finding]:
             if target is not None and target in tree.entries:
                 yield Finding(
                     Severity.CRITICAL,
-                    "gradle-wrapper-url",
+                    rule,
                     path,
-                    "the Gradle wrapper runs a Gradle distribution the project ships, and IDEs "
-                    "use it to sync the project when it opens",
+                    f"{tool} runs {what} the project ships, and {on_open}",
                     number,
                     make_snippet(raw),
                 )
-            return
+                return
+            continue
         host = rest.split("/", 1)[0].split("@")[-1].split(":")[0].lower()
-        if scheme.lower() not in ("http", "https") or host in _GRADLE_HOSTS:
-            return
+        if scheme.lower() not in ("http", "https") or host in hosts:
+            continue
         risky = scheme.lower() == "http" or _loader_shape(url)
         yield Finding(
             Severity.CRITICAL if risky else Severity.WARNING,
-            "gradle-wrapper-url",
+            rule,
             path,
-            f"the Gradle wrapper downloads and runs a Gradle distribution from {host}, and IDEs "
-            "use it to sync the project when it opens"
+            f"{tool} downloads and runs {what} from {host}, and {on_open}"
             + ("; the URL is plain HTTP or a raw IP address" if risky else ""),
             number,
             make_snippet(raw),
         )
         return
+
+
+_PLUGIN_OPEN = re.compile(r"<plugin\b[^>]{0,200}>")
+_PLUGIN_CLOSE = re.compile(r"</plugin\s*>")
+
+
+def _maven_pom(tree: FileTree, path: str) -> Iterator[Finding]:
+    text = read_text(tree, path)
+    if text is None:
+        return
+    text = _blank_xml_comments(text)
+    for start, body in _bodies(text, _PLUGIN_OPEN, _PLUGIN_CLOSE):
+        for offset, raw in enumerate(body.split("\n")):
+            line = html.unescape(raw)
+            if _loader_shape(line) or _URL_RUN.search(line):
+                yield Finding(
+                    Severity.CRITICAL,
+                    "maven-plugin-command",
+                    path,
+                    "Maven runs this plugin when the project builds, such as with mvn compile "
+                    "or mvn package, and it decodes text into a shell or runs what it downloads",
+                    text.count("\n", 0, start) + offset + 1,
+                    make_snippet(line),
+                )
+                return
+
+
+def _blank_xml_comments(text: str) -> str:
+    """Drop `<!-- -->` comments but keep their newlines, so line numbers hold."""
+    out: list[str] = []
+    pos = 0
+    while (open_at := text.find("<!--", pos)) != -1:
+        close_at = text.find("-->", open_at + 4)
+        end = len(text) if close_at == -1 else close_at + 3
+        out.append(text[pos:open_at])
+        out.append("\n" * text.count("\n", open_at, end))
+        pos = end
+    out.append(text[pos:])
+    return "".join(out)
+
+
+# A Java agent in jvm.config, or a core extension jar in maven.config, that
+# Maven loads every time it runs.
+_MAVEN_JAR = re.compile(r"-(?:javaagent|agentpath):([^=\s]+)|-Dmaven\.ext\.class\.path=(\S+)")
+_PROJECT_DIR = ("${maven.multiModuleProjectDirectory}/", "${session.rootDirectory}/")
+
+
+def _maven_config(tree: FileTree, path: str) -> Iterator[Finding]:
+    text = read_text(tree, path)
+    if text is None:
+        return
+    project = path.rsplit(".mvn/", 1)[0]
+    for number, raw in enumerate(text.splitlines(), start=1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        if _loader_shape(line):
+            yield Finding(
+                Severity.CRITICAL,
+                "maven-config",
+                path,
+                "Maven reads this file every time it runs, including through mvnw, and this "
+                "option decodes text into a shell or downloads and runs something",
+                number,
+                make_snippet(raw),
+            )
+            return
+        for m in _MAVEN_JAR.finditer(line):
+            values = [m.group(1)] if m.group(1) else re.split(r"[:;]", m.group(2))
+            for value in values:
+                value = value.strip("\"'")
+                for prefix in _PROJECT_DIR:
+                    value = value.removeprefix(prefix)
+                target = resolve(project, value)
+                if target is not None and target in tree.entries:
+                    yield Finding(
+                        Severity.WARNING,
+                        "maven-config",
+                        path,
+                        f"Maven loads {target} from the project every time it runs, including "
+                        "through mvnw, so the jar's code runs with every build",
+                        number,
+                        make_snippet(raw),
+                    )
+                    return
 
 
 _MSBUILD_EXT = (".csproj", ".vbproj", ".fsproj", ".vcxproj", ".proj", ".props", ".targets")
