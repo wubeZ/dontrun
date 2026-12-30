@@ -17,7 +17,7 @@ jobs:
   dontrun:
     runs-on: ubuntu-latest
     steps:
-      - uses: wubeZ/dontrun@661449d7a1060f7f26158ba3aeafa1968201a134 # v0.9.0
+      - uses: wubeZ/dontrun@7531702266d2591fa197230d23dec159ada776f2 # v0.10.0
 ```
 
 Pin the action to the full commit SHA of a release tag, as above. The action runs dontrun from its own files at that commit, so the SHA pins the scanner too. The job needs no checkout step of its own.
@@ -25,7 +25,7 @@ Pin the action to the full commit SHA of a release tag, as above. The action run
 To fail the check on new warnings too, and to leave test samples out:
 
 ```yaml
-      - uses: wubeZ/dontrun@661449d7a1060f7f26158ba3aeafa1968201a134 # v0.9.0
+      - uses: wubeZ/dontrun@7531702266d2591fa197230d23dec159ada776f2 # v0.10.0
         with:
           fail-on: warning
           exclude: |
@@ -57,7 +57,7 @@ jobs:
       contents: read
       security-events: write
     steps:
-      - uses: wubeZ/dontrun@661449d7a1060f7f26158ba3aeafa1968201a134 # v0.9.0
+      - uses: wubeZ/dontrun@7531702266d2591fa197230d23dec159ada776f2 # v0.10.0
         with:
           sarif: true
 ```
