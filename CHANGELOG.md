@@ -6,6 +6,8 @@ follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-30
+
 ### Added
 
 - Checks for Maven. IntelliJ imports a Maven project on open with the Maven its wrapper names, and Maven runs plugins such as exec and antrun on `mvn compile` or `mvn package`. New rules: `maven-plugin-command` for a plugin in `pom.xml` that decodes text into a shell, opens a reverse shell or runs what it downloads; `maven-wrapper-url` for a wrapper that downloads Maven or its jar from an unusual host; and `maven-config` for `.mvn/jvm.config` or `.mvn/maven.config` options that load a jar the project ships or run a command. Plugins that download a tool or run a script the project ships aren't reported.
@@ -199,7 +201,8 @@ follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 - Not yet tested against a large set of real malicious repos. Detection is
   only as good as the rules in `docs/rules.md`.
 
-[Unreleased]: https://github.com/wubeZ/dontrun/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/wubeZ/dontrun/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/wubeZ/dontrun/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/wubeZ/dontrun/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/wubeZ/dontrun/compare/v0.7.2...v0.8.0
 [0.7.2]: https://github.com/wubeZ/dontrun/compare/v0.7.1...v0.7.2
