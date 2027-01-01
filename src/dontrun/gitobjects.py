@@ -437,15 +437,19 @@ def index_pack(data: bytes, max_object: int, max_total: int) -> bytes:
 def _zlib_end(data: memoryview, pos: int, limit: int) -> int:
     """Where the zlib stream starting at `pos` ends, or GitReadError."""
     d = zlib.decompressobj()
-    try:
-        out = d.decompress(data[pos:], limit + 1)
-    except zlib.error as err:
-        raise GitReadError(f"corrupt zlib data: {err}") from err
-    if len(out) > limit:
-        raise GitReadError("object unpacks past the size limit")
-    if not d.eof:
-        raise GitReadError("pack ends inside an object")
-    return len(data) - len(d.unused_data)
+    size = 0
+    while not d.eof:
+        chunk = data[pos : pos + 4096]
+        if not chunk:
+            raise GitReadError("pack ends inside an object")
+        pos += len(chunk)
+        try:
+            size += len(d.decompress(chunk))
+        except zlib.error as err:
+            raise GitReadError(f"corrupt zlib data: {err}") from err
+        if size > limit:
+            raise GitReadError("object unpacks past the size limit")
+    return pos - len(d.unused_data)
 
 
 class _NoFiles:
